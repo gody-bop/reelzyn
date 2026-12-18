@@ -33,16 +33,29 @@ FAVICON = (
     "%3C/text%3E%3C/svg%3E"
 )
 
-CSS = """body{font-family:system-ui;background:#0f0f1a;color:#fff;margin:0;padding:24px;line-height:1.55}
-main{max-width:720px;margin:auto}h1{font-size:32px}h2{margin-top:28px}
-.card{background:#1b1b2e;border-radius:16px;padding:20px;margin:16px 0}
-input{width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:0;font-size:16px}
-button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;background:#ffd60a;font-weight:700;font-size:16px;cursor:pointer}
-small{color:#aaa}img{max-width:100%;border-radius:10px}a{color:#ffd60a}
-footer{margin-top:32px;font-size:14px}
-textarea,select{width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:0;font-size:16px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid a{background:#1b1b2e;padding:16px;border-radius:12px;text-decoration:none;color:#fff}
-label{display:block;margin:12px 0 4px}input[type=file]{background:#fff;color:#000}"""
+CSS = """*{box-sizing:border-box}html{min-height:100%}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;margin:0;padding:24px 18px 40px;line-height:1.55;min-height:100vh;
+background:radial-gradient(900px 500px at 15% -5%,rgba(255,214,10,.35),transparent 60%),radial-gradient(800px 520px at 90% 0%,rgba(0,212,255,.32),transparent 60%),radial-gradient(700px 600px at 50% 110%,rgba(255,45,149,.28),transparent 60%),linear-gradient(160deg,#120826 0%,#1b0f3b 45%,#071a33 100%);background-attachment:fixed}
+main{max-width:760px;margin:auto}h1{font-size:34px;line-height:1.15;margin:.2em 0}h2{margin-top:30px}
+.brand{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px);padding:7px 14px;border-radius:999px;font-weight:800;text-decoration:none;color:#fff}
+.hero{text-align:center;padding:38px 22px 30px;margin:18px 0 8px;border-radius:24px;background:linear-gradient(135deg,rgba(255,214,10,.22),rgba(255,45,149,.20) 55%,rgba(0,212,255,.22));border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 50px rgba(0,0,0,.35);backdrop-filter:blur(10px)}
+.hero h1{font-size:clamp(38px,8vw,58px);margin:10px 0 8px;letter-spacing:-.5px}
+.hero h1 span{background:linear-gradient(90deg,#ffd60a,#ff7ab6,#4dd8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:18px;color:#f2efff;max-width:560px;margin:0 auto}
+.badges{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.badges span{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.25);padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600}
+.card{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+input,textarea,select{width:100%;padding:14px;border-radius:12px;border:2px solid transparent;font-size:16px;background:#fff;color:#111}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#ffd60a;box-shadow:0 0 0 4px rgba(255,214,10,.25)}
+button{width:100%;padding:15px;margin-top:10px;border:0;border-radius:12px;background:linear-gradient(90deg,#ffd60a,#ff9f1a);color:#1a1200;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 8px 20px rgba(255,159,26,.35)}
+button:hover{filter:brightness(1.06)}button:active{transform:translateY(1px)}
+small{color:#d8d2f0}img{max-width:100%;border-radius:12px}a{color:#ffd60a}
+footer{margin-top:34px;font-size:14px;text-align:center;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid a{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);padding:16px;border-radius:14px;text-decoration:none;color:#fff;font-weight:600}
+.grid a:hover{background:rgba(255,255,255,.16);border-color:rgba(255,214,10,.6)}
+label{display:block;margin:12px 0 4px}input[type=file]{background:#fff;color:#000}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.hero{padding:30px 16px 24px}}"""
 
 TOOL_JS = """<script>
 async function info(){out.innerHTML='Loading…';
@@ -154,9 +167,13 @@ def home_html():
             "/",
             schema,
         )
-        + "<body><main><h1>⬇️ SaveClip</h1>"
+        + "<body><main><section class=hero><a class=brand href=/>⬇️ SaveClip</a>"
+        "<h1>Save your videos.<br><span>Keep them forever.</span></h1>"
         "<p>Download your own / permitted videos from TikTok, Instagram, "
-        "Facebook &amp; Pinterest. Paste URL:</p>"
+        "Facebook &amp; Pinterest — paste the link, get the MP4.</p>"
+        "<div class=badges><span>🎵 TikTok</span><span>📸 Instagram</span>"
+        "<span>👍 Facebook</span><span>📌 Pinterest</span>"
+        "<span>✨ Free · No signup · No app</span></div></section>"
         + tool_html("https://www.tiktok.com/@you/video/...")
         + "<div class=card><b>How it works</b><ol>"
         "<li>Copy the link to your own public video.</li>"
@@ -285,7 +302,7 @@ def platform_html(path):
             path,
             schema,
         )
-        + f"<body><main><h1>{name} Video Downloader</h1><p>{html.escape(intro)}</p>"
+        + f"<body><main><a class=brand href=/>⬇️ SaveClip</a><h1>{name} Video Downloader</h1><p>{html.escape(intro)}</p>"
         + tool_html(placeholder)
         + f"<h2>How to save your own {name} video</h2><ol>{steps}</ol>"
         "<p>Creators use this to back up their catalogue before an account "
@@ -345,7 +362,7 @@ PAGES = {
 def page_html(path, title, body):
     return (
         head(f"{title} — SaveClip", body[:155], path)
-        + f"<body><main><h1>{html.escape(title)}</h1><p>{body}</p>"
+        + f"<body><main><a class=brand href=/>⬇️ SaveClip</a><h1>{html.escape(title)}</h1><p>{body}</p>"
         + FOOTER
         + "</main></body></html>"
     )
@@ -470,7 +487,7 @@ def tool_page(path):
     faq="".join(f"<h3>{html.escape(q)}</h3><p>{html.escape(a)}</p>" for q,a in faqs)
     others=" · ".join(f"<a href={p}>{t}</a>" for p,(t,*_r) in TOOLS.items() if p!=path)
     return (head(f"{title} — Free Online | SaveClip", desc, path, schema)
-      + f"<body><main><h1>{html.escape(title)}</h1><p>{html.escape(desc)}</p>"
+      + f"<body><main><a class=brand href=/>⬇️ SaveClip</a><h1>{html.escape(title)}</h1><p>{html.escape(desc)}</p>"
       + body + f"<h2>FAQ</h2>{faq}<p>More free tools: {others}</p>"
       + FOOTER + "</main></body></html>")
 
