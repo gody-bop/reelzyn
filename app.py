@@ -39,7 +39,10 @@ main{max-width:720px;margin:auto}h1{font-size:32px}h2{margin-top:28px}
 input{width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:0;font-size:16px}
 button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;background:#ffd60a;font-weight:700;font-size:16px;cursor:pointer}
 small{color:#aaa}img{max-width:100%;border-radius:10px}a{color:#ffd60a}
-footer{margin-top:32px;font-size:14px}"""
+footer{margin-top:32px;font-size:14px}
+textarea,select{width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:0;font-size:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid a{background:#1b1b2e;padding:16px;border-radius:12px;text-decoration:none;color:#fff}
+label{display:block;margin:12px 0 4px}input[type=file]{background:#fff;color:#000}"""
 
 TOOL_JS = """<script>
 async function info(){out.innerHTML='Loading…';
@@ -104,6 +107,11 @@ FOOTER = (
     "<a href=/instagram-downloader>Instagram downloader</a> · "
     "<a href=/facebook-downloader>Facebook downloader</a> · "
     "<a href=/pinterest-downloader>Pinterest downloader</a></p>"
+    "<p><a href=/qr-code-generator>QR generator</a> · "
+    "<a href=/compress-image>Compress image</a> · "
+    "<a href=/jpg-to-png>JPG to PNG</a> · <a href=/png-to-jpg>PNG to JPG</a> · "
+    "<a href=/word-counter>Word counter</a> · <a href=/mp4-to-mp3>MP4 to MP3</a> · "
+    "<a href=/merge-pdf>Merge PDF</a> · <a href=/pdf-to-text>PDF to text</a></p>"
     "<p><a href=/about>About</a> · <a href=/privacy>Privacy</a> · "
     "<a href=/terms>Terms</a> · <a href=/dmca>DMCA</a></p>"
     "<small>Only download content you own or have permission for. "
@@ -143,6 +151,15 @@ def home_html():
         "</ol><p>No app install and no account. Back up your own videos before "
         "an account problem, repost your own MP4 to another platform, or keep a "
         "clean copy of your best work.</p></div>"
+        "<h2>Free tools</h2><div class=grid>"
+        "<a href=/qr-code-generator>🔳 QR code generator</a>"
+        "<a href=/compress-image>🗜️ Compress image</a>"
+        "<a href=/jpg-to-png>🖼️ JPG to PNG</a>"
+        "<a href=/png-to-jpg>🖼️ PNG to JPG</a>"
+        "<a href=/word-counter>🔢 Word counter</a>"
+        "<a href=/mp4-to-mp3>🎵 MP4 to MP3</a>"
+        "<a href=/merge-pdf>📄 Merge PDF</a>"
+        "<a href=/pdf-to-text>📝 PDF to text</a></div>"
         + FOOTER
         + "</main>"
         + TOOL_JS
@@ -339,6 +356,121 @@ def run_ytdlp(args, timeout=120):
     )
 
 
+# ---------- Free tools (mostly client-side: files stay on device) ----------
+TOOLS = {
+ "/qr-code-generator": ("QR Code Generator",
+   "Create a free QR code for a link, Wi-Fi, WhatsApp or text. Download PNG, no signup, no watermark.",
+   """<div class=card><label>Text or URL</label><input id=t placeholder="https://example.com">
+   <button onclick=make()>Create QR code</button><div id=out style="text-align:center;margin-top:16px"></div></div>
+   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script><script>
+   async function make(){if(!t.value)return alert('Enter text or URL');
+   let url=await QRCode.toDataURL(t.value,{width:512,margin:2});
+   out.innerHTML=`<img src="${url}" style="background:#fff;padding:12px"><br><a href="${url}" download="qrcode.png"><button>Download PNG</button></a>`}
+   </script>""",
+   [("Is this QR generator free?","Yes, unlimited QR codes with no watermark or signup."),
+    ("Do QR codes expire?","No. The code contains your text/link directly and works forever.")]),
+ "/word-counter": ("Word Counter",
+   "Count words, characters, sentences and reading time instantly. Free online word counter, text stays in your browser.",
+   """<div class=card><textarea id=t rows=10 placeholder="Paste your text here..." oninput=count()></textarea>
+   <p id=out><b>0</b> words · <b>0</b> characters</p></div><script>
+   function count(){let v=t.value,w=(v.trim().match(/\S+/g)||[]).length,
+   s=(v.match(/[.!?]+/g)||[]).length;
+   out.innerHTML=`<b>${w}</b> words · <b>${v.length}</b> characters · <b>${s}</b> sentences · ~<b>${Math.max(1,Math.round(w/200))}</b> min read`}
+   </script>""",
+   [("Is my text uploaded?","No, counting happens in your browser."),
+    ("What counts as a word?","Groups of characters separated by spaces.")]),
+ "/compress-image": ("Compress Image",
+   "Compress JPG, PNG and WebP images free online. Reduce image file size in your browser, no upload, no signup.",
+   """<div class=card><label>Choose image</label><input type=file id=f accept="image/*">
+   <label>Quality <span id=qv>70</span>%</label><input type=range id=q min=10 max=95 value=70 oninput=qv.textContent=q.value>
+   <button onclick=go()>Compress & download</button><p id=out></p></div><script>
+   async function go(){let file=f.files[0];if(!file)return alert('Choose image');
+   let img=new Image();img.src=URL.createObjectURL(file);await img.decode();
+   let c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+   c.getContext('2d').drawImage(img,0,0);
+   c.toBlob(b=>{out.textContent=`${(file.size/1024).toFixed(0)}KB → ${(b.size/1024).toFixed(0)}KB`;
+   let a=document.createElement('a');a.href=URL.createObjectURL(b);
+   a.download=file.name.replace(/\.[^.]+$/,'')+'-compressed.jpg';a.click()},'image/jpeg',q.value/100)}
+   </script>""",
+   [("Are images uploaded?","No, compression happens on your device."),
+    ("Which formats?","JPG, PNG, WebP and most phone photos. Output is JPG.")]),
+ "/mp4-to-mp3": ("MP4 to MP3 Converter",
+   "Convert MP4 video to MP3 audio free online. Upload a video you own, download the MP3. Max 50MB.",
+   """<div class=card><form method=post action=/api/mp4-to-mp3 enctype=multipart/form-data>
+   <label>Choose MP4 video (max 50MB)</label><input type=file name=file accept="video/mp4,video/*" required>
+   <button>Convert to MP3</button></form><p><small>Only convert videos you own or may use. Files are processed then deleted.</small></p></div>""",
+   [("Is MP4 to MP3 free?","Yes for files up to 50MB."),
+    ("What quality is the MP3?","192kbps stereo MP3.")]),
+ "/merge-pdf": ("Merge PDF",
+   "Merge PDF files into one free online. Combine PDFs in your browser — files are not uploaded. No signup.",
+   """<div class=card><label>Choose 2+ PDF files</label><input type=file id=f accept="application/pdf" multiple>
+   <button onclick=go()>Merge & download</button><p id=out></p></div>
+   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script><script>
+   async function go(){if(f.files.length<2)return alert('Choose at least 2 PDFs');out.textContent='Merging…';
+   const {PDFDocument}=PDFLib,doc=await PDFDocument.create();
+   for(let file of f.files){let src=await PDFDocument.load(await file.arrayBuffer());
+   (await doc.copyPages(src,src.getPageIndices())).forEach(p=>doc.addPage(p))}
+   let bytes=await doc.save(),a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+   a.download='merged.pdf';a.click();out.textContent='Done ✓'}
+   </script>""",
+   [("Are PDFs uploaded?","No, merging happens in your browser."),
+    ("How many PDFs can I merge?","As many as your device can handle.")]),
+ "/pdf-to-text": ("PDF to Text",
+   "Extract text from a PDF free online in your browser. Copy the text or download as .txt. No upload, no signup.",
+   """<div class=card><label>Choose PDF</label><input type=file id=f accept="application/pdf">
+   <button onclick=go()>Extract text</button><textarea id=t rows=12 placeholder="Extracted text appears here"></textarea>
+   <button onclick="let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t.value],{type:'text/plain'}));a.download='extracted.txt';a.click()">Download .txt</button></div>
+   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script><script>
+   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+   async function go(){let file=f.files[0];if(!file)return alert('Choose PDF');t.value='Reading…';
+   let pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out=[];
+   for(let i=1;i<=pdf.numPages;i++){let page=await pdf.getPage(i),c=await page.getTextContent();
+   out.push(c.items.map(x=>x.str).join(' '))}
+   t.value=out.join('\n\n')}
+   </script>""",
+   [("Is the PDF uploaded?","No, text extraction happens in your browser."),
+    ("Does it work on scanned PDFs?","Scanned image PDFs need OCR, which this basic tool does not do.")]),
+}
+for _alias,_fmt,_to in [("/jpg-to-png","JPG","PNG"),("/png-to-jpg","PNG","JPG")]:
+    TOOLS[_alias]=(f"{_fmt} to {_to} Converter",
+      f"Convert {_fmt} to {_to} free online in your browser. No upload, no signup, no watermark.",
+      f"""<div class=card><label>Choose {_fmt} image</label><input type=file id=f accept="image/*">
+      <button onclick=go()>Convert to {_to} & download</button></div><script>
+      async function go(){{let file=f.files[0];if(!file)return alert('Choose image');
+      let img=new Image();img.src=URL.createObjectURL(file);await img.decode();
+      let c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+      let x=c.getContext('2d');{'x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);' if _to=="JPG" else ''}
+      x.drawImage(img,0,0);
+      c.toBlob(b=>{{let a=document.createElement('a');a.href=URL.createObjectURL(b);
+      a.download=file.name.replace(/\.[^.]+$/,'')+'.{_to.lower()}';a.click()}},
+      'image/{'jpeg' if _to=='JPG' else 'png'}',0.92)}}
+      </script>""",
+      [("Are images uploaded?","No, conversion happens on your device."),
+       ("Is it free?","Yes, unlimited with no watermark.")])
+
+def tool_page(path):
+    title, desc, body, faqs = TOOLS[path]
+    schema={"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+        {"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faqs]}
+    faq="".join(f"<h3>{html.escape(q)}</h3><p>{html.escape(a)}</p>" for q,a in faqs)
+    others=" · ".join(f"<a href={p}>{t}</a>" for p,(t,*_r) in TOOLS.items() if p!=path)
+    return (head(f"{title} — Free Online | SaveClip", desc, path, schema)
+      + f"<body><main><h1>{html.escape(title)}</h1><p>{html.escape(desc)}</p>"
+      + body + f"<h2>FAQ</h2>{faq}<p>More free tools: {others}</p>"
+      + FOOTER + "</main></body></html>")
+
+def parse_multipart(body, content_type):
+    m=re.search(r"boundary=(.+)", content_type or "")
+    if not m: return None,None
+    boundary=("--"+m.group(1).strip().strip('"')).encode()
+    for part in body.split(boundary):
+        if b'filename="' in part:
+            head_b,_,data=part.partition(b"\r\n\r\n")
+            name=re.search(rb'filename="([^"]*)"',head_b)
+            return (name.group(1).decode() if name else "video.mp4"), data[:-2] if data.endswith(b"\r\n") else data
+    return None,None
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -366,7 +498,7 @@ class H(BaseHTTPRequestHandler):
             b = f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n".encode()
             return self.send_body(b, "text/plain")
         if path == "/sitemap.xml":
-            urls = ["/"] + list(PLATFORMS.keys()) + list(PAGES.keys()) + ["/dmca"]
+            urls = ["/"] + list(TOOLS.keys()) + list(PLATFORMS.keys()) + list(PAGES.keys()) + ["/dmca"]
             b = (
                 "<?xml version='1.0' encoding='UTF-8'?>"
                 "<urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>"
@@ -374,6 +506,8 @@ class H(BaseHTTPRequestHandler):
                 + "</urlset>"
             ).encode()
             return self.send_body(b, "application/xml")
+        if path in TOOLS:
+            return self.send_body(tool_page(path).encode(), "text/html")
         if path in PLATFORMS:
             return self.send_body(platform_html(path).encode(), "text/html")
         if path == "/dmca":
@@ -409,6 +543,31 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0))
+        if urlparse(self.path).path == "/api/mp4-to-mp3":
+            if n > 52_000_000:
+                return self.send_json({"error": "File too large, max 50MB"}, 413)
+            raw = self.rfile.read(n)
+            fname, data = parse_multipart(raw, self.headers.get("Content-Type",""))
+            if not data:
+                return self.send_json({"error": "No file received"}, 400)
+            with tempfile.TemporaryDirectory() as td:
+                src=os.path.join(td,"in.mp4"); dst=os.path.join(td,"audio.mp3")
+                open(src,"wb").write(data)
+                try:
+                    r=subprocess.run(["ffmpeg","-y","-i",src,"-vn","-codec:a","libmp3lame","-b:a","192k",dst],
+                                     capture_output=True,timeout=180)
+                except FileNotFoundError:
+                    return self.send_json({"error":"MP3 converter unavailable on server"},503)
+                except subprocess.TimeoutExpired:
+                    return self.send_json({"error":"Conversion timed out"},504)
+                if r.returncode or not os.path.exists(dst):
+                    return self.send_json({"error":"Could not convert. Use a valid MP4 with audio."},422)
+                out=open(dst,"rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type","audio/mpeg")
+            self.send_header("Content-Disposition",'attachment; filename="audio.mp3"')
+            self.send_header("Content-Length",str(len(out)));self.end_headers()
+            self.wfile.write(out);return
         body = json.loads(self.rfile.read(n) or b"{}")
         url = body.get("url", "")
         err = valid(url)
