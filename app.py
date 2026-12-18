@@ -102,8 +102,21 @@ def tool_html(placeholder):
     )
 
 
+ADS_HTML = (
+    "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
+    "<script async data-cfasync='false' src='https://bauval.org/21/774458b1e5b3669dde23b3aa9c867a26/invoke.js'></script>"
+    "<div id='container-774458b1e5b3669dde23b3aa9c867a26'></div></div>"
+    "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
+    "<script>atOptions={'key':'44a34db1e2e027e3cf1481a896e22e3f','format':'iframe','height':250,'width':300,'params':{}};</script>"
+    "<script src='https://bauval.org/22/44a34db1e2e027e3cf1481a896e22e3f/invoke.js'></script></div>"
+    "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
+    "<script>atOptions={'key':'d54ab6a12bae1e5dbd586dcacd1a18ed','format':'iframe','height':50,'width':320,'params':{}};</script>"
+    "<script src='https://bauval.org/22/d54ab6a12bae1e5dbd586dcacd1a18ed/invoke.js'></script></div>"
+)
+
 FOOTER = (
-    "<footer><p><a href=/>SaveClip home</a> · "
+    ADS_HTML
+    + "<footer><p><a href=/>SaveClip home</a> · "
     "<a href=/tiktok-downloader>TikTok downloader</a> · "
     "<a href=/instagram-downloader>Instagram downloader</a> · "
     "<a href=/facebook-downloader>Facebook downloader</a> · "
