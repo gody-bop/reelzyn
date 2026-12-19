@@ -121,14 +121,14 @@ def tool_html(placeholder):
 
 ADS_HTML = (
     "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
-    "<script async data-cfasync='false' src='https://bauval.org/21/774458b1e5b3669dde23b3aa9c867a26'></script>"
-    "<div id='container-774458b1e5b3669dde23b3aa9c867a26'></div></div>"
+    '<script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/74381ac4df577c3f020c74b0b493ee12"></script>'
+    '<div id="container-74381ac4df577c3f020c74b0b493ee12"></div></div>'
     "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
-    "<script>atOptions={'key':'44a34db1e2e027e3cf1481a896e22e3f','format':'iframe','height':250,'width':300,'params':{}};</script>"
-    "<script src='https://bauval.org/22/44a34db1e2e027e3cf1481a896e22e3f'></script></div>"
+    "<script>atOptions={'key':'dc33193cfe6b6cb9e457ae365f3fc471','format':'iframe','height':250,'width':300,'params':{}};</script>"
+    "<script src='https://bauval.org/22/dc33193cfe6b6cb9e457ae365f3fc471'></script></div>"
     "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
-    "<script>atOptions={'key':'d54ab6a12bae1e5dbd586dcacd1a18ed','format':'iframe','height':50,'width':320,'params':{}};</script>"
-    "<script src='https://bauval.org/22/d54ab6a12bae1e5dbd586dcacd1a18ed'></script></div>"
+    "<script>atOptions={'key':'92e158b6b28a72d7adda40dbe701e05e','format':'iframe','height':50,'width':320,'params':{}};</script>"
+    "<script src='https://bauval.org/22/92e158b6b28a72d7adda40dbe701e05e'></script></div>"
 )
 
 FOOTER = (
