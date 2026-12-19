@@ -38,7 +38,9 @@ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;m
 background:radial-gradient(900px 500px at 15% -5%,rgba(255,214,10,.35),transparent 60%),radial-gradient(800px 520px at 90% 0%,rgba(0,212,255,.32),transparent 60%),radial-gradient(700px 600px at 50% 110%,rgba(255,45,149,.28),transparent 60%),linear-gradient(160deg,#120826 0%,#1b0f3b 45%,#071a33 100%);background-attachment:fixed}
 main{max-width:760px;margin:auto}h1{font-size:34px;line-height:1.15;margin:.2em 0}h2{margin-top:30px}
 .brand{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px);padding:7px 14px;border-radius:999px;font-weight:800;text-decoration:none;color:#fff}
-.hero{text-align:center;padding:38px 22px 30px;margin:18px 0 8px;border-radius:24px;background:linear-gradient(135deg,rgba(255,214,10,.22),rgba(255,45,149,.20) 55%,rgba(0,212,255,.22));border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 50px rgba(0,0,0,.35);backdrop-filter:blur(10px)}
+.hero{position:relative;overflow:hidden;isolation:isolate;text-align:center;padding:38px 22px 30px;margin:18px 0 8px;border-radius:24px;background:linear-gradient(135deg,rgba(255,214,10,.22),rgba(255,45,149,.20) 55%,rgba(0,212,255,.22));border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 50px rgba(0,0,0,.35);backdrop-filter:blur(10px)}
+.hero>*{position:relative;z-index:1}.hero .threeui-dot-matrix{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.85}
+@media(prefers-reduced-motion:reduce){.hero .threeui-dot-matrix{opacity:.45}button,.grid a{transition:none!important}}
 .hero h1{font-size:clamp(38px,8vw,58px);margin:10px 0 8px;letter-spacing:-.5px}
 .hero h1 span{background:linear-gradient(90deg,#ffd60a,#ff7ab6,#4dd8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{font-size:18px;color:#f2efff;max-width:560px;margin:0 auto}
@@ -68,6 +70,58 @@ async function info(){out.textContent='Loading…';
  <button onclick="dl()">Download MP4</button>`}
  catch(e){out.textContent='❌ Connection failed. Check your internet and try again.'}}
 function dl(){location='/api/download?url='+encodeURIComponent(u.value)}
+</script>"""
+
+# ThreeUI Community "DotMatrixBackground" shader, adapted to raw WebGL
+# (no three.js / CDN dependency). MIT License, Copyright (c) 2026 Meng To,
+# https://github.com/MengTo/threeui — permission notice in THIRD_PARTY below.
+# Full MIT text: https://github.com/MengTo/threeui/blob/main/LICENSE
+THREEUI_JS = """<script>
+/* ThreeUI Community DotMatrixBackground (MIT, Copyright (c) 2026 Meng To,
+   github.com/MengTo/threeui), adapted: raw WebGL, brand colours, reduced-motion. */
+(function(){
+var hero=document.querySelector('.hero');if(!hero)return;
+var canvas=document.createElement('canvas');canvas.className='threeui-dot-matrix';
+canvas.setAttribute('aria-hidden','true');hero.insertBefore(canvas,hero.firstChild);
+var gl=canvas.getContext('webgl',{alpha:true,antialias:false});if(!gl)return;
+var vs='attribute vec2 p;varying vec2 vUv;void main(){vUv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+var fs=['precision mediump float;uniform float uTime;uniform vec2 uResolution;uniform vec2 uMouse;varying vec2 vUv;',
+'void main(){vec2 uv=gl_FragCoord.xy/uResolution.xy;float aspect=uResolution.x/uResolution.y;uv.x*=aspect;',
+'uv+=uMouse*0.04;vec2 grid=fract(uv*42.0);vec2 id=floor(uv*42.0);float dist=length(grid-vec2(0.5));',
+'float pulse=sin(uTime*0.4+id.x*0.05+id.y*0.05)*0.5+0.5;float radius=0.08+pulse*0.15;',
+'float alpha=smoothstep(radius,radius-0.05,dist);vec2 center=vec2(0.5*aspect,0.5);',
+'float depthFade=smoothstep(1.2,0.1,length(uv-center));',
+'vec3 color=mix(vec3(0.0,0.85,1.0),vec3(1.0,0.45,0.75),vUv.x)*pulse;',
+'gl_FragColor=vec4(color,alpha*depthFade*0.35);}'].join('');
+function sh(t,s){var o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;}
+var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return;gl.useProgram(pr);
+var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+var loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);
+gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+var uT=gl.getUniformLocation(pr,'uTime'),uR=gl.getUniformLocation(pr,'uResolution'),
+uM=gl.getUniformLocation(pr,'uMouse'),mx=0,my=0,tx=0,ty=0,frame=0,visible=true,start=performance.now();
+var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resize(){var r=hero.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,1.5);
+canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));
+gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(uR,canvas.width,canvas.height);}
+function draw(now){mx+=(tx-mx)*0.05;my+=(ty-my)*0.05;
+gl.uniform1f(uT,reduced?2.0:(now-start)*0.001);gl.uniform2f(uM,mx,my);
+gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+frame=(!reduced&&visible&&!document.hidden)?requestAnimationFrame(draw):0;}
+hero.addEventListener('pointermove',function(e){var r=hero.getBoundingClientRect();
+tx=((e.clientX-r.left)/Math.max(1,r.width))*2-1;
+ty=-(((e.clientY-r.top)/Math.max(1,r.height))*2-1);},{passive:true});
+if(window.ResizeObserver)new ResizeObserver(function(){resize();if(reduced)draw(0);}).observe(hero);
+if(window.IntersectionObserver)new IntersectionObserver(function(es){visible=es[0].isIntersecting;
+if(visible&&!frame&&!reduced)frame=requestAnimationFrame(draw);
+if(!visible&&frame){cancelAnimationFrame(frame);frame=0;}}).observe(hero);
+document.addEventListener('visibilitychange',function(){
+if(!document.hidden&&visible&&!frame&&!reduced)frame=requestAnimationFrame(draw);});
+resize();frame=requestAnimationFrame(draw);
+})();
 </script>"""
 
 
@@ -147,7 +201,9 @@ FOOTER = (
     "<a href=/terms>Terms</a> · <a href=/dmca>DMCA</a></p>"
     "<small>Only download content you own or have permission for. "
     "No YouTube, private, login-only or DRM content. "
-    "Respect creators &amp; platform terms.</small></footer>"
+    "Respect creators &amp; platform terms.</small>"
+    "<p><small>Hero animation adapted from ThreeUI Community "
+    "(MIT, © 2026 Meng To).</small></p></footer>"
 )
 
 
@@ -198,6 +254,7 @@ def home_html():
         + FOOTER
         + "</main>"
         + TOOL_JS
+        + THREEUI_JS
         + "</body></html>"
     )
 
