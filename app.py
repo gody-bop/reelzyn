@@ -10,7 +10,7 @@ Environment:
   ANALYTICS_ID         Google Analytics measurement ID (G-XXXXXXX); the
                        gtag snippet is only injected when this is set.
 """
-import html, json, os, re, subprocess, tempfile, mimetypes
+import binascii, html, json, os, re, struct, subprocess, tempfile, mimetypes, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -20,7 +20,7 @@ if not os.path.exists(YTDLP):
     YTDLP = "yt-dlp"
 
 SITE_URL = os.environ.get(
-    "SITE_URL", "https://saveclip-production-0058f609.up.railway.app"
+    "SITE_URL", "https://savereelz.up.railway.app"
 ).rstrip("/")
 DMCA_CONTACT_EMAIL = os.environ.get("DMCA_CONTACT_EMAIL", "").strip()
 ANALYTICS_ID = os.environ.get("ANALYTICS_ID", "").strip()
@@ -387,19 +387,278 @@ def run_ytdlp(args, timeout=120):
     )
 
 
+# ---------- QR code (self-contained: no CDN, no dependency) ----------
+# The QR page used to load qrcode.min.js from jsDelivr; when that CDN is
+# blocked (Brave Shields, ad-blockers, some networks) the button silently
+# did nothing. So QR codes are now drawn here and served as PNG from
+# POST /api/qr. Byte mode, error-correction level M, versions 1-10
+# (max 213 UTF-8 bytes). Text is processed in memory, never stored/logged.
+_QR_M = {  # version: (total codewords, EC codewords/block, blocks)
+    1: (26, 10, 1), 2: (44, 16, 1), 3: (70, 26, 1), 4: (100, 18, 2),
+    5: (134, 24, 2), 6: (172, 16, 4), 7: (196, 18, 4), 8: (242, 22, 4),
+    9: (292, 22, 5), 10: (346, 26, 5),
+}
+_QR_ALIGN = {
+    1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34],
+    7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50],
+}
+_QR_REMAINDER = {1: 0, 2: 7, 3: 7, 4: 7, 5: 7, 6: 7, 7: 0, 8: 0, 9: 0, 10: 0}
+_QR_MAX_BYTES = 213
+
+_GF_EXP = [0] * 512
+_GF_LOG = [0] * 256
+_x = 1
+for _i in range(255):
+    _GF_EXP[_i] = _x
+    _GF_LOG[_x] = _i
+    _x <<= 1
+    if _x & 0x100:
+        _x ^= 0x11D
+for _i in range(255, 512):
+    _GF_EXP[_i] = _GF_EXP[_i - 255]
+
+
+def _gf_mul(a, b):
+    return 0 if a == 0 or b == 0 else _GF_EXP[_GF_LOG[a] + _GF_LOG[b]]
+
+
+def _rs_divisor(degree):
+    result = [0] * (degree - 1) + [1]
+    root = 1
+    for _ in range(degree):
+        for j in range(len(result)):
+            result[j] = _gf_mul(result[j], root)
+            if j + 1 < len(result):
+                result[j] ^= result[j + 1]
+        root = _gf_mul(root, 0x02)
+    return result
+
+
+def _rs_remainder(data, divisor):
+    result = [0] * len(divisor)
+    for b in data:
+        factor = b ^ result.pop(0)
+        result.append(0)
+        for i, coef in enumerate(divisor):
+            result[i] ^= _gf_mul(coef, factor)
+    return result
+
+
+def _qr_codewords(data, version):
+    total, ec_len, num_blocks = _QR_M[version]
+    data_cw = total - ec_len * num_blocks
+    bits = []
+
+    def put(val, n):
+        bits.extend((val >> i) & 1 for i in range(n - 1, -1, -1))
+
+    put(0b0100, 4)  # byte mode
+    put(len(data), 8 if version <= 9 else 16)
+    for b in data:
+        put(b, 8)
+    put(0, min(4, data_cw * 8 - len(bits)))  # terminator
+    while len(bits) % 8:
+        bits.append(0)
+    codewords = [int("".join(map(str, bits[i:i + 8])), 2)
+                 for i in range(0, len(bits), 8)]
+    pad = 0xEC
+    while len(codewords) < data_cw:
+        codewords.append(pad)
+        pad ^= 0xEC ^ 0x11
+    # Split into blocks (short blocks first), EC each, then interleave.
+    short_len = total // num_blocks
+    long_blocks = total % num_blocks
+    blocks, pos = [], 0
+    for i in range(num_blocks):
+        n = short_len - ec_len + (1 if i >= num_blocks - long_blocks else 0)
+        block = codewords[pos:pos + n]
+        pos += n
+        blocks.append((block, _rs_remainder(block, _rs_divisor(ec_len))))
+    out = []
+    for i in range(max(len(b) for b, _ in blocks)):
+        out.extend(b[i] for b, _ in blocks if i < len(b))
+    for i in range(ec_len):
+        out.extend(e[i] for _, e in blocks)
+    return out
+
+
+def _qr_matrix(data):
+    version = next(
+        (v for v in range(1, 11)
+         if 4 + (8 if v <= 9 else 16) + 8 * len(data)
+         <= (_QR_M[v][0] - _QR_M[v][1] * _QR_M[v][2]) * 8),
+        None)
+    if version is None:
+        raise ValueError(f"Text too long: max {_QR_MAX_BYTES} bytes")
+    size = 17 + 4 * version
+    codewords = _qr_codewords(data, version)
+    databits = []
+    for b in codewords:
+        databits.extend((b >> i) & 1 for i in range(7, -1, -1))
+    databits.extend([0] * _QR_REMAINDER[version])
+
+    def build(mask):
+        grid = [[None] * size for _ in range(size)]  # grid[y][x], None=data
+
+        def setf(x, y, val):
+            if 0 <= x < size and 0 <= y < size:
+                grid[y][x] = val
+
+        for i in range(size):  # timing
+            setf(i, 6, i % 2 == 0)
+            setf(6, i, i % 2 == 0)
+        for cx, cy in ((3, 3), (size - 4, 3), (3, size - 4)):  # finders
+            for dy in range(-4, 5):
+                for dx in range(-4, 5):
+                    dist = max(abs(dx), abs(dy))
+                    setf(cx + dx, cy + dy, dist != 2 and dist != 4)
+        centers = _QR_ALIGN[version]  # alignment patterns
+        for cy in centers:
+            for cx in centers:
+                if (cx, cy) in ((6, 6), (6, size - 7), (size - 7, 6)):
+                    continue
+                for dy in range(-2, 3):
+                    for dx in range(-2, 3):
+                        setf(cx + dx, cy + dy, max(abs(dx), abs(dy)) != 1)
+        # Reserve format-info cells (filled in below, once mask is known).
+        for i in range(6):
+            setf(8, i, False)
+            setf(i, 8, False)
+        setf(8, 7, False); setf(8, 8, False); setf(7, 8, False)
+        for i in range(8):  # second format copy: 8 across, 8 down (incl. dark)
+            setf(size - 1 - i, 8, False)
+            setf(8, size - 1 - i, False)
+        if version >= 7:  # version information
+            rem = version
+            for _ in range(12):
+                rem = (rem << 1) ^ ((rem >> 11) * 0x1F25)
+            vbits = version << 12 | rem
+            for i in range(18):
+                bit = (vbits >> i) & 1 == 1
+                setf(size - 11 + i % 3, i // 3, bit)
+                setf(i // 3, size - 11 + i % 3, bit)
+
+        def masked(x, y):
+            if mask == 0:
+                return (x + y) % 2 == 0
+            if mask == 1:
+                return y % 2 == 0
+            if mask == 2:
+                return x % 3 == 0
+            if mask == 3:
+                return (x + y) % 3 == 0
+            if mask == 4:
+                return (y // 2 + x // 3) % 2 == 0
+            if mask == 5:
+                return (x * y) % 2 + (x * y) % 3 == 0
+            if mask == 6:
+                return ((x * y) % 2 + (x * y) % 3) % 2 == 0
+            return ((x + y) % 2 + (x * y) % 3) % 2 == 0
+
+        i, upward, x = 0, True, size - 1  # zigzag data placement
+        while x >= 1:
+            if x == 6:
+                x -= 1
+            for vert in range(size):
+                y = size - 1 - vert if upward else vert
+                for xx in (x, x - 1):
+                    if grid[y][xx] is None:
+                        bit = databits[i] == 1 if i < len(databits) else False
+                        grid[y][xx] = bit ^ masked(xx, y)
+                        i += 1
+            x -= 2
+            upward = not upward
+        assert i == len(databits), (i, len(databits))
+        # Format information: EC level M indicator bits are 00.
+        fdata = mask
+        rem = fdata
+        for _ in range(10):
+            rem = (rem << 1) ^ ((rem >> 9) * 0x537)
+        fbits = ((fdata << 10) | rem) ^ 0x5412
+
+        def fbit(n):
+            return (fbits >> n) & 1 == 1
+
+        for n in range(6):
+            setf(8, n, fbit(n))
+            setf(n, 8, fbit(14 - n))
+        setf(8, 7, fbit(6)); setf(8, 8, fbit(7)); setf(7, 8, fbit(8))
+        for n in range(8):
+            setf(size - 1 - n, 8, fbit(n))
+        for n in range(7):
+            setf(8, size - 7 + n, fbit(8 + n))
+        setf(8, size - 8, True)  # dark module
+        return grid
+
+    def penalty(g):
+        score = 0
+        lines = g + [list(col) for col in zip(*g)]
+        for line in lines:  # long runs + finder-like patterns
+            run, prev = 1, line[0]
+            for cell in line[1:] + [None]:
+                if cell == prev:
+                    run += 1
+                else:
+                    if run >= 5:
+                        score += 3 + run - 5
+                    run, prev = 1, cell
+            s = "".join("1" if c else "0" for c in line)
+            score += 40 * (s.count("10111010000") + s.count("00001011101"))
+        for y in range(size - 1):  # 2x2 blocks
+            for x in range(size - 1):
+                if g[y][x] == g[y][x + 1] == g[y + 1][x] == g[y + 1][x + 1]:
+                    score += 3
+        dark = sum(sum(row) for row in g)
+        score += abs(dark * 100 // (size * size) - 50) // 5 * 10
+        return score
+
+    return min((build(m) for m in range(8)), key=penalty)
+
+
+def qr_png(text):
+    """Render text as a QR PNG (bytes). Raises ValueError if too long."""
+    grid = _qr_matrix(text.encode("utf-8"))
+    n = len(grid)
+    border, scale = 4, max(1, -(-512 // (n + 8)))
+    dim = (n + 2 * border) * scale
+    raw = bytearray()
+    for y in range(dim):
+        raw.append(0)  # PNG filter: none
+        gy = y // scale - border
+        for x in range(dim):
+            gx = x // scale - border
+            dark = 0 <= gx < n and 0 <= gy < n and grid[gy][gx]
+            raw.append(0 if dark else 255)
+
+    def chunk(kind, payload):
+        return (struct.pack(">I", len(payload)) + kind + payload
+                + struct.pack(">I", binascii.crc32(kind + payload) & 0xFFFFFFFF))
+
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", dim, dim, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+            + chunk(b"IEND", b""))
+
+
 # ---------- Free tools (mostly client-side: files stay on device) ----------
 TOOLS = {
  "/qr-code-generator": ("QR Code Generator",
    "Create a free QR code for a link, Wi-Fi, WhatsApp or text. Download PNG, no signup, no watermark.",
-   """<div class=card><label>Text or URL</label><input id=t placeholder="https://example.com">
+   """<div class=card><label>Text or URL</label><input id=t maxlength=213 placeholder="https://example.com" onkeydown="if(event.key==='Enter')make()">
    <button onclick=make()>Create QR code</button><div id=out style="text-align:center;margin-top:16px"></div></div>
-   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script><script>
-   async function make(){if(!t.value)return alert('Enter text or URL');
-   let url=await QRCode.toDataURL(t.value,{width:512,margin:2});
-   out.innerHTML=`<img src="${url}" style="background:#fff;padding:12px"><br><a href="${url}" download="qrcode.png"><button>Download PNG</button></a>`}
+   <script>
+   let qrUrl=null;
+   async function make(){let v=t.value.trim();if(!v){out.textContent='Enter text or URL first.';return}
+   out.textContent='Creating…';
+   try{let r=await fetch('/api/qr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:v})});
+   if(!r.ok){let d=await r.json().catch(()=>({}));throw new Error(d.error||'Could not create QR code')}
+   let b=await r.blob();if(qrUrl)URL.revokeObjectURL(qrUrl);qrUrl=URL.createObjectURL(b);
+   out.innerHTML=`<img src="${qrUrl}" alt="Your QR code" style="background:#fff;padding:12px;width:min(320px,100%)"><br><a href="${qrUrl}" download="qrcode.png"><button>Download PNG</button></a>`}
+   catch(e){out.textContent='❌ '+e.message}}
    </script>""",
    [("Is this QR generator free?","Yes, unlimited QR codes with no watermark or signup."),
-    ("Do QR codes expire?","No. The code contains your text/link directly and works forever.")]),
+    ("Do QR codes expire?","No. The code contains your text/link directly and works forever."),
+    ("Is my text stored?","No. It is sent to SaveReelz only to draw the QR image and is not stored.")]),
  "/word-counter": ("Word Counter",
    "Count words, characters, sentences and reading time instantly. Free online word counter, text stays in your browser.",
    """<div class=card><textarea id=t rows=10 placeholder="Paste your text here..." oninput=count()></textarea>
@@ -599,6 +858,27 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition",'attachment; filename="audio.mp3"')
             self.send_header("Content-Length",str(len(out)));self.end_headers()
             self.wfile.write(out);return
+        if urlparse(self.path).path == "/api/qr":
+            if n > 4096:
+                return self.send_json({"error": "Text too long"}, 413)
+            try:
+                text = json.loads(self.rfile.read(n) or b"{}").get("text", "")
+            except (ValueError, AttributeError):
+                return self.send_json({"error": "Invalid request"}, 400)
+            if not isinstance(text, str) or not text.strip():
+                return self.send_json({"error": "Enter text or URL first"}, 400)
+            try:
+                png = qr_png(text.strip())
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, 400)
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Disposition", 'inline; filename="qrcode.png"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(png)))
+            self.end_headers()
+            self.wfile.write(png)
+            return
         body = json.loads(self.rfile.read(n) or b"{}")
         url = body.get("url", "")
         err = valid(url)
