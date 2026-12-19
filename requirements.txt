@@ -1,1 +1,2 @@
 yt-dlp
+pypdf>=4.0

@@ -10,7 +10,7 @@ Environment:
   ANALYTICS_ID         Google Analytics measurement ID (G-XXXXXXX); the
                        gtag snippet is only injected when this is set.
 """
-import binascii, html, json, os, re, struct, subprocess, tempfile, mimetypes, zlib
+import binascii, html, io, json, os, re, struct, subprocess, tempfile, mimetypes, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -58,11 +58,15 @@ label{display:block;margin:12px 0 4px}input[type=file]{background:#fff;color:#00
 @media(max-width:520px){.grid{grid-template-columns:1fr}.hero{padding:30px 16px 24px}}"""
 
 TOOL_JS = """<script>
-async function info(){out.innerHTML='Loading…';
+function esc(s){let d=document.createElement('div');d.textContent=s||'';return d.innerHTML.replace(/"/g,'&quot;')}
+async function info(){out.textContent='Loading…';
+ try{
  let r=await fetch('/api/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value})});
- let d=await r.json(); if(d.error){out.innerHTML='❌ '+d.error;return}
- out.innerHTML=`<p><b>${d.title||''}</b> ${d.duration?'• '+d.duration+'s':''}</p>${d.thumbnail?`<img src="${d.thumbnail}">`:''}
+ let d=await r.json().catch(()=>({error:'Server error, try again'}));
+ if(d.error){out.textContent='❌ '+d.error;return}
+ out.innerHTML=`<p><b>${esc(d.title)}</b> ${d.duration?'• '+esc(String(d.duration))+'s':''}</p>${d.thumbnail&&/^https:\\/\\//.test(d.thumbnail)?`<img src="${esc(d.thumbnail)}" alt="">`:''}
  <button onclick="dl()">Download MP4</button>`}
+ catch(e){out.textContent='❌ Connection failed. Check your internet and try again.'}}
 function dl(){location='/api/download?url='+encodeURIComponent(u.value)}
 </script>"""
 
@@ -344,6 +348,8 @@ PAGES = {
     "/privacy": ("Privacy Policy",
                  "SaveReelz does not require accounts. URLs submitted are processed "
                  "to fetch the requested public video and are not sold. "
+                 "Files sent to the QR, MP3 and PDF tools are processed to "
+                 "produce your download and are not stored. "
                  "Hosting/analytics/ad partners may use cookies and logs. "
                  "Do not submit private links."),
     "/terms": ("Terms of Use",
@@ -640,7 +646,11 @@ def qr_png(text):
             + chunk(b"IEND", b""))
 
 
-# ---------- Free tools (mostly client-side: files stay on device) ----------
+# ---------- Free tools ----------
+# Image/word tools run on-device. QR, MP4-to-MP3 and the PDF tools run on
+# the server (no CDN scripts: jsDelivr is blocked by Brave Shields and some
+# networks, which silently broke QR and would break the PDF tools too).
+# Server-side files are processed in memory / temp and not stored.
 TOOLS = {
  "/qr-code-generator": ("QR Code Generator",
    "Create a free QR code for a link, Wi-Fi, WhatsApp or text. Download PNG, no signup, no watermark.",
@@ -663,7 +673,7 @@ TOOLS = {
    "Count words, characters, sentences and reading time instantly. Free online word counter, text stays in your browser.",
    """<div class=card><textarea id=t rows=10 placeholder="Paste your text here..." oninput=count()></textarea>
    <p id=out><b>0</b> words · <b>0</b> characters</p></div><script>
-   function count(){let v=t.value,w=(v.trim().match(/\S+/g)||[]).length,
+   function count(){let v=t.value,w=(v.trim().match(/\\S+/g)||[]).length,
    s=(v.match(/[.!?]+/g)||[]).length;
    out.innerHTML=`<b>${w}</b> words · <b>${v.length}</b> characters · <b>${s}</b> sentences · ~<b>${Math.max(1,Math.round(w/200))}</b> min read`}
    </script>""",
@@ -674,13 +684,16 @@ TOOLS = {
    """<div class=card><label>Choose image</label><input type=file id=f accept="image/*">
    <label>Quality <span id=qv>70</span>%</label><input type=range id=q min=10 max=95 value=70 oninput=qv.textContent=q.value>
    <button onclick=go()>Compress & download</button><p id=out></p></div><script>
-   async function go(){let file=f.files[0];if(!file)return alert('Choose image');
+   async function go(){let file=f.files[0];if(!file)return alert('Choose image');out.textContent='Compressing…';
+   try{
    let img=new Image();img.src=URL.createObjectURL(file);await img.decode();
    let c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
-   c.getContext('2d').drawImage(img,0,0);
-   c.toBlob(b=>{out.textContent=`${(file.size/1024).toFixed(0)}KB → ${(b.size/1024).toFixed(0)}KB`;
+   let x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);
+   c.toBlob(b=>{if(!b){out.textContent='❌ Could not compress that image. Try a JPG or PNG.';return}
+   out.textContent=`${(file.size/1024).toFixed(0)}KB → ${(b.size/1024).toFixed(0)}KB`;
    let a=document.createElement('a');a.href=URL.createObjectURL(b);
-   a.download=file.name.replace(/\.[^.]+$/,'')+'-compressed.jpg';a.click()},'image/jpeg',q.value/100)}
+   a.download=file.name.replace(/\\.[^.]+$/,'')+'-compressed.jpg';a.click()},'image/jpeg',q.value/100)}
+   catch(e){out.textContent='❌ Could not read that image. HEIC may not work in this browser — try JPG or PNG.'}}
    </script>""",
    [("Are images uploaded?","No, compression happens on your device."),
     ("Which formats?","JPG, PNG, WebP and most phone photos. Output is JPG.")]),
@@ -692,49 +705,53 @@ TOOLS = {
    [("Is MP4 to MP3 free?","Yes for files up to 50MB."),
     ("What quality is the MP3?","192kbps stereo MP3.")]),
  "/merge-pdf": ("Merge PDF",
-   "Merge PDF files into one free online. Combine PDFs in your browser — files are not uploaded. No signup.",
+   "Merge PDF files into one free online. Combine up to 20 PDFs (50MB total), no signup, files are processed in memory and not stored.",
    """<div class=card><label>Choose 2+ PDF files</label><input type=file id=f accept="application/pdf" multiple>
    <button onclick=go()>Merge & download</button><p id=out></p></div>
-   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script><script>
+   <script>
    async function go(){if(f.files.length<2)return alert('Choose at least 2 PDFs');out.textContent='Merging…';
-   const {PDFDocument}=PDFLib,doc=await PDFDocument.create();
-   for(let file of f.files){let src=await PDFDocument.load(await file.arrayBuffer());
-   (await doc.copyPages(src,src.getPageIndices())).forEach(p=>doc.addPage(p))}
-   let bytes=await doc.save(),a=document.createElement('a');
-   a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-   a.download='merged.pdf';a.click();out.textContent='Done ✓'}
+   try{let fd=new FormData();for(let file of f.files)fd.append('file',file);
+   let r=await fetch('/api/merge-pdf',{method:'POST',body:fd});
+   if(!r.ok){let d=await r.json().catch(()=>({}));throw new Error(d.error||'Merge failed, try again')}
+   let b=await r.blob(),a=document.createElement('a');
+   a.href=URL.createObjectURL(b);a.download='merged.pdf';a.click();out.textContent='Done ✓'}
+   catch(e){out.textContent='❌ '+e.message}}
    </script>""",
-   [("Are PDFs uploaded?","No, merging happens in your browser."),
-    ("How many PDFs can I merge?","As many as your device can handle.")]),
+   [("Are PDFs stored?","No. Files are sent to SaveReelz, merged in memory, and not stored."),
+    ("How many PDFs can I merge?","Up to 20 PDFs, 50MB total per merge.")]),
  "/pdf-to-text": ("PDF to Text",
-   "Extract text from a PDF free online in your browser. Copy the text or download as .txt. No upload, no signup.",
+   "Extract text from a PDF free online. Copy the text or download as .txt. No signup, files are processed in memory and not stored.",
    """<div class=card><label>Choose PDF</label><input type=file id=f accept="application/pdf">
    <button onclick=go()>Extract text</button><textarea id=t rows=12 placeholder="Extracted text appears here"></textarea>
    <button onclick="let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t.value],{type:'text/plain'}));a.download='extracted.txt';a.click()">Download .txt</button></div>
-   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script><script>
-   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+   <script>
    async function go(){let file=f.files[0];if(!file)return alert('Choose PDF');t.value='Reading…';
-   let pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out=[];
-   for(let i=1;i<=pdf.numPages;i++){let page=await pdf.getPage(i),c=await page.getTextContent();
-   out.push(c.items.map(x=>x.str).join(' '))}
-   t.value=out.join('\n\n')}
+   try{let fd=new FormData();fd.append('file',file);
+   let r=await fetch('/api/pdf-to-text',{method:'POST',body:fd});
+   let d=await r.json().catch(()=>({error:'Server error, try again'}));
+   if(!r.ok||d.error)throw new Error(d.error||'Could not read that PDF');
+   t.value=d.text&&d.text.trim()?d.text:'No text found. This looks like a scanned/image PDF — it needs OCR, which this tool does not do.'}
+   catch(e){t.value='❌ '+e.message}}
    </script>""",
-   [("Is the PDF uploaded?","No, text extraction happens in your browser."),
+   [("Is the PDF stored?","No. It is sent to SaveReelz, read in memory, and not stored."),
     ("Does it work on scanned PDFs?","Scanned image PDFs need OCR, which this basic tool does not do.")]),
 }
 for _alias,_fmt,_to in [("/jpg-to-png","JPG","PNG"),("/png-to-jpg","PNG","JPG")]:
     TOOLS[_alias]=(f"{_fmt} to {_to} Converter",
       f"Convert {_fmt} to {_to} free online in your browser. No upload, no signup, no watermark.",
       f"""<div class=card><label>Choose {_fmt} image</label><input type=file id=f accept="image/*">
-      <button onclick=go()>Convert to {_to} & download</button></div><script>
-      async function go(){{let file=f.files[0];if(!file)return alert('Choose image');
+      <button onclick=go()>Convert to {_to} & download</button><p id=out></p></div><script>
+      async function go(){{let file=f.files[0];if(!file)return alert('Choose image');out.textContent='Converting…';
+      try{{
       let img=new Image();img.src=URL.createObjectURL(file);await img.decode();
       let c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
       let x=c.getContext('2d');{'x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);' if _to=="JPG" else ''}
       x.drawImage(img,0,0);
-      c.toBlob(b=>{{let a=document.createElement('a');a.href=URL.createObjectURL(b);
-      a.download=file.name.replace(/\.[^.]+$/,'')+'.{_to.lower()}';a.click()}},
+      c.toBlob(b=>{{if(!b){{out.textContent='❌ Could not convert that image. Try a JPG or PNG.';return}}
+      out.textContent='Done ✓';let a=document.createElement('a');a.href=URL.createObjectURL(b);
+      a.download=file.name.replace(/\\.[^.]+$/,'')+'.{_to.lower()}';a.click()}},
       'image/{'jpeg' if _to=='JPG' else 'png'}',0.92)}}
+      catch(e){{out.textContent='❌ Could not read that image. HEIC may not work in this browser — try JPG or PNG.'}}}}
       </script>""",
       [("Are images uploaded?","No, conversion happens on your device."),
        ("Is it free?","Yes, unlimited with no watermark.")])
@@ -750,16 +767,93 @@ def tool_page(path):
       + body + f"<h2>FAQ</h2>{faq}<p>More free tools: {others}</p>"
       + FOOTER + "</main></body></html>")
 
-def parse_multipart(body, content_type):
-    m=re.search(r"boundary=(.+)", content_type or "")
-    if not m: return None,None
-    boundary=("--"+m.group(1).strip().strip('"')).encode()
+def parse_multipart_files(body, content_type):
+    """Return [(filename, bytes), ...] for every file part in a
+    multipart/form-data body. Empty list if the body is not multipart."""
+    m = re.search(r"boundary=(.+)", content_type or "")
+    if not m:
+        return []
+    boundary = ("--" + m.group(1).strip().strip('"')).encode()
+    files = []
     for part in body.split(boundary):
-        if b'filename="' in part:
-            head_b,_,data=part.partition(b"\r\n\r\n")
-            name=re.search(rb'filename="([^"]*)"',head_b)
-            return (name.group(1).decode() if name else "video.mp4"), data[:-2] if data.endswith(b"\r\n") else data
-    return None,None
+        if part.startswith(b"\r\n"):
+            part = part[2:]
+        head_b, sep, data = part.partition(b"\r\n\r\n")
+        if not sep:
+            continue
+        name = re.search(rb'filename="([^"]*)"', head_b)
+        if not name or not name.group(1):
+            continue
+        if data.endswith(b"\r\n"):
+            data = data[:-2]
+        files.append((name.group(1).decode("utf-8", "replace"), data))
+    return files
+
+
+def parse_multipart(body, content_type):
+    files = parse_multipart_files(body, content_type)
+    return files[0] if files else (None, None)
+
+
+# ---------- PDF tools (server-side pypdf: no CDN, works in Brave) ----------
+# The PDF pages used to load pdf-lib/pdf.js from jsDelivr, the same CDN
+# whose blocking silently broke the QR tool. Files are processed in
+# memory and never stored. Limits keep one request from eating the host.
+PDF_MAX_FILES = 20
+PDF_MAX_PAGES = 500
+
+
+class PdfError(Exception):
+    pass
+
+
+def _pdf_reader(filename, data):
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise PdfError("PDF tools unavailable on server")
+    if not data[:1024].lstrip().startswith(b"%PDF-"):
+        raise PdfError(f"“{filename}” is not a PDF file")
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise PdfError(f"“{filename}” is password-protected")
+        _ = len(reader.pages)
+    except PdfError:
+        raise
+    except Exception:
+        raise PdfError(f"Could not read “{filename}”. It may be damaged.")
+    return reader
+
+
+def merge_pdfs(files):
+    """files: [(filename, bytes)] -> merged PDF bytes."""
+    from pypdf import PdfWriter
+    writer, pages = PdfWriter(), 0
+    for filename, data in files:
+        reader = _pdf_reader(filename, data)
+        pages += len(reader.pages)
+        if pages > PDF_MAX_PAGES:
+            raise PdfError(f"Too many pages: max {PDF_MAX_PAGES} per merge")
+        for page in reader.pages:
+            writer.add_page(page)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def pdf_to_text(filename, data):
+    """-> (text, page_count). Text is '' for scanned/image PDFs."""
+    reader = _pdf_reader(filename, data)
+    if len(reader.pages) > PDF_MAX_PAGES:
+        raise PdfError(f"Too many pages: max {PDF_MAX_PAGES}")
+    parts = []
+    for page in reader.pages:
+        try:
+            parts.append(page.extract_text() or "")
+        except Exception:
+            parts.append("")
+    return "\n\n".join(parts).strip(), len(reader.pages)
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -773,8 +867,8 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def send_body(self, b, content_type):
-        self.send_response(200)
+    def send_body(self, b, content_type, code=200):
+        self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
@@ -829,10 +923,20 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(data)
             return
-        return self.send_body(home_html().encode(), "text/html")
+        if path in ("/", "/index.html"):
+            return self.send_body(home_html().encode(), "text/html")
+        return self.send_body(
+            page_html(path, "Page not found",
+                      "That page does not exist. Use the links below.").encode(),
+            "text/html", 404)
 
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", 0))
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return self.send_json({"error": "Invalid request"}, 400)
+        if n < 0:
+            return self.send_json({"error": "Invalid request"}, 400)
         if urlparse(self.path).path == "/api/mp4-to-mp3":
             if n > 52_000_000:
                 return self.send_json({"error": "File too large, max 50MB"}, 413)
@@ -858,6 +962,38 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition",'attachment; filename="audio.mp3"')
             self.send_header("Content-Length",str(len(out)));self.end_headers()
             self.wfile.write(out);return
+        if urlparse(self.path).path in ("/api/merge-pdf", "/api/pdf-to-text"):
+            if n > 52_000_000:
+                return self.send_json(
+                    {"error": "Files too large, max 50MB total"}, 413)
+            files = parse_multipart_files(
+                self.rfile.read(n), self.headers.get("Content-Type", ""))
+            files = [(name, data) for name, data in files if data]
+            try:
+                if urlparse(self.path).path == "/api/merge-pdf":
+                    if len(files) < 2:
+                        return self.send_json(
+                            {"error": "Choose at least 2 PDFs"}, 400)
+                    if len(files) > PDF_MAX_FILES:
+                        return self.send_json(
+                            {"error": f"Too many files: max {PDF_MAX_FILES}"}, 400)
+                    out = merge_pdfs(files)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/pdf")
+                    self.send_header(
+                        "Content-Disposition", 'attachment; filename="merged.pdf"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(out)))
+                    self.end_headers()
+                    self.wfile.write(out)
+                    return
+                if len(files) != 1:
+                    return self.send_json({"error": "Choose one PDF"}, 400)
+                text, pages = pdf_to_text(*files[0])
+                return self.send_json({"text": text, "pages": pages})
+            except PdfError as e:
+                code = 503 if "unavailable" in str(e) else 422
+                return self.send_json({"error": str(e)}, code)
         if urlparse(self.path).path == "/api/qr":
             if n > 4096:
                 return self.send_json({"error": "Text too long"}, 413)
@@ -879,8 +1015,17 @@ class H(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(png)
             return
-        body = json.loads(self.rfile.read(n) or b"{}")
-        url = body.get("url", "")
+        if urlparse(self.path).path != "/api/info":
+            return self.send_json({"error": "Not found"}, 404)
+        if n > 8192:
+            return self.send_json({"error": "Invalid request"}, 413)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            return self.send_json({"error": "Invalid request"}, 400)
+        url = body.get("url", "") if isinstance(body, dict) else ""
+        if not isinstance(url, str):
+            return self.send_json({"error": "Paste a full https URL"}, 400)
         err = valid(url)
         if err:
             return self.send_json({"error": err}, 400)
@@ -891,7 +1036,11 @@ class H(BaseHTTPRequestHandler):
         if r.returncode:
             return self.send_json(
                 {"error": "Could not fetch. Public/permitted video only; login/private blocked."}, 502)
-        d = json.loads(r.stdout.splitlines()[0])
+        try:
+            d = json.loads(r.stdout.splitlines()[0])
+        except (ValueError, IndexError):
+            return self.send_json(
+                {"error": "Could not fetch. Public/permitted video only; login/private blocked."}, 502)
         self.send_json({"title": d.get("title"), "duration": d.get("duration"),
                         "thumbnail": d.get("thumbnail"), "extractor": d.get("extractor")})
 
