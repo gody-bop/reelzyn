@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SaveReelz URL video downloader: TikTok/Instagram/Facebook/Pinterest only.
+"""Reelzyn URL video downloader: TikTok/Instagram/Facebook/Pinterest only.
 No YouTube, no login/cookies, no DRM/private bypass. Own/permitted content only.
 Run: .venv/bin/python app.py  -> http://localhost:8765
 
@@ -20,7 +20,7 @@ if not os.path.exists(YTDLP):
     YTDLP = "yt-dlp"
 
 SITE_URL = os.environ.get(
-    "SITE_URL", "https://savereelz.up.railway.app"
+    "SITE_URL", "https://reelzyn.chigodz.com"
 ).rstrip("/")
 DMCA_CONTACT_EMAIL = os.environ.get("DMCA_CONTACT_EMAIL", "").strip()
 ANALYTICS_ID = os.environ.get("ANALYTICS_ID", "").strip()
@@ -187,7 +187,7 @@ ADS_HTML = (
 
 FOOTER = (
     ADS_HTML
-    + "<footer><p><a href=/>SaveReelz home</a> · "
+    + "<footer><p><a href=/>Reelzyn home</a> · "
     "<a href=/tiktok-downloader>TikTok downloader</a> · "
     "<a href=/instagram-downloader>Instagram downloader</a> · "
     "<a href=/facebook-downloader>Facebook downloader</a> · "
@@ -211,7 +211,7 @@ def home_html():
     schema = {
         "@context": "https://schema.org",
         "@type": "WebApplication",
-        "name": "SaveReelz",
+        "name": "Reelzyn",
         "url": SITE_URL + "/",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Any",
@@ -221,13 +221,13 @@ def home_html():
     }
     return (
         head(
-            "SaveReelz — TikTok, Instagram, Facebook & Pinterest Video Downloader",
-            "SaveReelz: paste a public TikTok, Instagram, Facebook or Pinterest "
+            "Reelzyn — TikTok, Instagram, Facebook & Pinterest Video Downloader",
+            "Reelzyn: paste a public TikTok, Instagram, Facebook or Pinterest "
             "video URL and download MP4. Own or permitted content only.",
             "/",
             schema,
         )
-        + "<body><main><section class=hero><a class=brand href=/>⬇️ SaveReelz</a>"
+        + "<body><main><section class=hero><a class=brand href=/>⬇️ Reelzyn</a>"
         "<h1>Save your videos.<br><span>Keep them forever.</span></h1>"
         "<p>Download your own / permitted videos from TikTok, Instagram, "
         "Facebook &amp; Pinterest — paste the link, get the MP4.</p>"
@@ -266,7 +266,7 @@ PLATFORMS = {
         "https://www.tiktok.com/@you/video/...",
         "Back up your own TikTok videos as MP4 files. If your account is ever "
         "restricted or a video is removed, a saved copy means your work is not "
-        "gone. SaveReelz works from the public video link — no app install, no login.",
+        "gone. Reelzyn works from the public video link — no app install, no login.",
         ("How do I copy my TikTok video link?",
          "Open your video in TikTok, tap Share, then Copy link. Paste that link "
          "into the box above."),
@@ -276,7 +276,7 @@ PLATFORMS = {
         "https://www.instagram.com/reel/...",
         "Save your own Instagram Reels and videos as MP4 files before you delete "
         "an account, change your feed, or repost your own work elsewhere. "
-        "SaveReelz works from the public Reel link — no app install, no login.",
+        "Reelzyn works from the public Reel link — no app install, no login.",
         ("How do I copy my Instagram Reel link?",
          "Open the Reel, tap the share/paper-plane icon, then Copy link. Paste "
          "that link into the box above."),
@@ -286,7 +286,7 @@ PLATFORMS = {
         "https://www.facebook.com/reel/...",
         "Save your own Facebook videos and Reels as MP4 files so you can keep a "
         "copy in your gallery or repost your own work on another platform. "
-        "SaveReelz works from the public video link — no app install, no login.",
+        "Reelzyn works from the public video link — no app install, no login.",
         ("How do I copy my Facebook video link?",
          "Open the video or Reel, tap Share, then Copy link. Paste that link "
          "into the box above. Share links (facebook.com/share/...) also work."),
@@ -307,7 +307,7 @@ PLATFORMS = {
 def platform_faqs(name, specific):
     return [
         specific,
-        (f"Is SaveReelz free for {name} videos?",
+        (f"Is Reelzyn free for {name} videos?",
          "Yes. Paste a public link, tap Get video, then Download MP4. "
          "There is no account and nothing to install."),
         ("Which videos can I download?",
@@ -315,7 +315,7 @@ def platform_faqs(name, specific):
          "login-only, paywalled or DRM-protected content is not supported, "
          "and YouTube links are rejected."),
         ("Does it work on my phone?",
-         "Yes. SaveReelz runs in your phone or desktop browser on Android, "
+         "Yes. Reelzyn runs in your phone or desktop browser on Android, "
          "iPhone and computer. The MP4 saves to your downloads/gallery."),
         ("Why did my link fail?",
          "The video may be private, deleted, age-restricted or login-only. "
@@ -357,13 +357,13 @@ def platform_html(path):
     )
     return (
         head(
-            f"{name} Video Downloader — Save Your Own {name} Videos as MP4 | SaveReelz",
+            f"{name} Video Downloader — Save Your Own {name} Videos as MP4 | Reelzyn",
             f"Paste a public {name} video URL to save MP4 of content you own "
             "or have permission to use. Free, no app, no login.",
             path,
             schema,
         )
-        + f"<body><main><a class=brand href=/>⬇️ SaveReelz</a><h1>{name} Video Downloader</h1><p>{html.escape(intro)}</p>"
+        + f"<body><main><a class=brand href=/>⬇️ Reelzyn</a><h1>{name} Video Downloader</h1><p>{html.escape(intro)}</p>"
         + tool_html(placeholder)
         + f"<h2>How to save your own {name} video</h2><ol>{steps}</ol>"
         "<p>Creators use this to back up their catalogue before an account "
@@ -395,7 +395,7 @@ def dmca_body():
         contact = "contact the site operator"
     return (
         f"Rights holders: {contact} with the video URL, your contact details, "
-        "and proof of ownership to request blocking/removal. SaveReelz does "
+        "and proof of ownership to request blocking/removal. Reelzyn does "
         "not host a public library of videos; it only processes a URL a "
         "visitor submits for content they own or may use."
     )
@@ -403,19 +403,19 @@ def dmca_body():
 
 PAGES = {
     "/privacy": ("Privacy Policy",
-                 "SaveReelz does not require accounts. URLs submitted are processed "
+                 "Reelzyn does not require accounts. URLs submitted are processed "
                  "to fetch the requested public video and are not sold. "
                  "Files sent to the QR, MP3 and PDF tools are processed to "
                  "produce your download and are not stored. "
                  "Hosting/analytics/ad partners may use cookies and logs. "
                  "Do not submit private links."),
     "/terms": ("Terms of Use",
-               "Use SaveReelz only for videos you own or have permission to "
+               "Use Reelzyn only for videos you own or have permission to "
                "download. No YouTube, private, login-only, DRM or paywalled "
                "content. You are responsible for respecting copyright and "
                "platform terms. Service provided as-is."),
-    "/about": ("About SaveReelz",
-               "SaveReelz is a simple URL-to-MP4 tool for public TikTok, "
+    "/about": ("About Reelzyn",
+               "Reelzyn is a simple URL-to-MP4 tool for public TikTok, "
                "Instagram, Facebook and Pinterest videos you own or may use. "
                "It exists so creators can back up and repost their own work "
                "without installing an app or handing over a login."),
@@ -424,8 +424,8 @@ PAGES = {
 
 def page_html(path, title, body):
     return (
-        head(f"{title} — SaveReelz", body[:155], path)
-        + f"<body><main><a class=brand href=/>⬇️ SaveReelz</a><h1>{html.escape(title)}</h1><p>{body}</p>"
+        head(f"{title} — Reelzyn", body[:155], path)
+        + f"<body><main><a class=brand href=/>⬇️ Reelzyn</a><h1>{html.escape(title)}</h1><p>{body}</p>"
         + FOOTER
         + "</main></body></html>"
     )
@@ -725,7 +725,7 @@ TOOLS = {
    </script>""",
    [("Is this QR generator free?","Yes, unlimited QR codes with no watermark or signup."),
     ("Do QR codes expire?","No. The code contains your text/link directly and works forever."),
-    ("Is my text stored?","No. It is sent to SaveReelz only to draw the QR image and is not stored.")]),
+    ("Is my text stored?","No. It is sent to Reelzyn only to draw the QR image and is not stored.")]),
  "/word-counter": ("Word Counter",
    "Count words, characters, sentences and reading time instantly. Free online word counter, text stays in your browser.",
    """<div class=card><textarea id=t rows=10 placeholder="Paste your text here..." oninput=count()></textarea>
@@ -774,7 +774,7 @@ TOOLS = {
    a.href=URL.createObjectURL(b);a.download='merged.pdf';a.click();out.textContent='Done ✓'}
    catch(e){out.textContent='❌ '+e.message}}
    </script>""",
-   [("Are PDFs stored?","No. Files are sent to SaveReelz, merged in memory, and not stored."),
+   [("Are PDFs stored?","No. Files are sent to Reelzyn, merged in memory, and not stored."),
     ("How many PDFs can I merge?","Up to 20 PDFs, 50MB total per merge.")]),
  "/pdf-to-text": ("PDF to Text",
    "Extract text from a PDF free online. Copy the text or download as .txt. No signup, files are processed in memory and not stored.",
@@ -790,7 +790,7 @@ TOOLS = {
    t.value=d.text&&d.text.trim()?d.text:'No text found. This looks like a scanned/image PDF — it needs OCR, which this tool does not do.'}
    catch(e){t.value='❌ '+e.message}}
    </script>""",
-   [("Is the PDF stored?","No. It is sent to SaveReelz, read in memory, and not stored."),
+   [("Is the PDF stored?","No. It is sent to Reelzyn, read in memory, and not stored."),
     ("Does it work on scanned PDFs?","Scanned image PDFs need OCR, which this basic tool does not do.")]),
 }
 for _alias,_fmt,_to in [("/jpg-to-png","JPG","PNG"),("/png-to-jpg","PNG","JPG")]:
@@ -819,8 +819,8 @@ def tool_page(path):
         {"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faqs]}
     faq="".join(f"<h3>{html.escape(q)}</h3><p>{html.escape(a)}</p>" for q,a in faqs)
     others=" · ".join(f"<a href={p}>{t}</a>" for p,(t,*_r) in TOOLS.items() if p!=path)
-    return (head(f"{title} — Free Online | SaveReelz", desc, path, schema)
-      + f"<body><main><a class=brand href=/>⬇️ SaveReelz</a><h1>{html.escape(title)}</h1><p>{html.escape(desc)}</p>"
+    return (head(f"{title} — Free Online | Reelzyn", desc, path, schema)
+      + f"<body><main><a class=brand href=/>⬇️ Reelzyn</a><h1>{html.escape(title)}</h1><p>{html.escape(desc)}</p>"
       + body + f"<h2>FAQ</h2>{faq}<p>More free tools: {others}</p>"
       + FOOTER + "</main></body></html>")
 
@@ -1104,5 +1104,5 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8765"))
-    print(f"SaveReelz http://localhost:{port}")
+    print(f"Reelzyn http://localhost:{port}")
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
