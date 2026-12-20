@@ -175,14 +175,15 @@ def tool_html(placeholder):
 
 ADS_HTML = (
     "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
-    '<script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/74381ac4df577c3f020c74b0b493ee12"></script>'
-    '<div id="container-74381ac4df577c3f020c74b0b493ee12"></div></div>'
+    "<small style='display:block;margin-bottom:6px;letter-spacing:.14em;"
+    "text-transform:uppercase;opacity:.65'>Ad</small>"
+    '<script async fetchpriority="high" data-cfasync="false" src="https://bellnewyork.org/21/e48b52415ab03de6dab384923bd403df"></script>'
+    '<div id="container-e48b52415ab03de6dab384923bd403df"></div></div>'
     "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
-    "<script>atOptions={'key':'dc33193cfe6b6cb9e457ae365f3fc471','format':'iframe','height':250,'width':300,'params':{}};</script>"
-    "<script src='https://bauval.org/22/dc33193cfe6b6cb9e457ae365f3fc471'></script></div>"
-    "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
-    "<script>atOptions={'key':'92e158b6b28a72d7adda40dbe701e05e','format':'iframe','height':50,'width':320,'params':{}};</script>"
-    "<script src='https://bauval.org/22/92e158b6b28a72d7adda40dbe701e05e'></script></div>"
+    "<small style='display:block;margin-bottom:6px;letter-spacing:.14em;"
+    "text-transform:uppercase;opacity:.65'>Ad</small>"
+    "<script>atOptions={'key':'d1d6a4a6b9bfaa5bcd1f8efdbb9e4b1a','format':'iframe','height':250,'width':300,'params':{}};</script>"
+    "<script src='https://bellnewyork.org/22/d1d6a4a6b9bfaa5bcd1f8efdbb9e4b1a'></script></div>"
 )
 
 FOOTER = (
