@@ -154,6 +154,13 @@ def head(title, description, path, schema=None):
         f"<title>{t}</title><meta name=description content='{d}'>"
         f"<link rel=canonical href='{canonical}'>"
         f"<link rel=icon href=\"{FAVICON}\">"
+        "<link rel=manifest href=/manifest.webmanifest>"
+        "<meta name=theme-color content='#120826'>"
+        "<meta name=mobile-web-app-capable content=yes>"
+        "<meta name=apple-mobile-web-app-capable content=yes>"
+        "<meta name=apple-mobile-web-app-status-bar-style content=black-translucent>"
+        "<meta name=apple-mobile-web-app-title content=Reelzyn>"
+        "<link rel=apple-touch-icon href=/icons/apple-touch-icon.png>"
         "<meta property='og:type' content='website'>"
         f"<meta property='og:title' content='{t}'>"
         f"<meta property='og:description' content='{d}'>"
@@ -186,6 +193,8 @@ ADS_HTML = (
     "<script src='https://bellnewyork.org/22/d1d6a4a6b9bfaa5bcd1f8efdbb9e4b1a'></script></div>"
 )
 
+PWA_HTML = '<!-- PWA install -->\n<div id="pwa-install" hidden style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:430px;margin:auto;background:#151d27;color:#fff;border:1px solid #35d07f;border-radius:16px;padding:14px;font-family:system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.45)">\n<strong>Install Reelzyn</strong><div id="pwa-install-text" style="color:#b8c4d0;margin:6px 0 10px">Add it to your home screen like an app.</div>\n<button id="pwa-install-btn" style="background:#35d07f;color:#04120a;border:0;border-radius:999px;padding:10px 18px;font-weight:800">Install app</button>\n<button id="pwa-install-close" aria-label="Close" style="background:transparent;color:#fff;border:0;float:right;font-size:18px">×</button></div>\n<script>\n(function(){var deferred=null,box=document.getElementById(\'pwa-install\'),btn=document.getElementById(\'pwa-install-btn\'),txt=document.getElementById(\'pwa-install-text\');\nif(\'serviceWorker\' in navigator){window.addEventListener(\'load\',function(){navigator.serviceWorker.register(\'/sw.js\').catch(function(){})})}\nvar standalone=window.matchMedia(\'(display-mode: standalone)\').matches||window.navigator.standalone;\nif(standalone||localStorage.getItem(\'pwa-install-dismissed\'))return;\nwindow.addEventListener(\'beforeinstallprompt\',function(e){e.preventDefault();deferred=e;box.hidden=false});\nbtn.addEventListener(\'click\',function(){if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;box.hidden=true})}});\ndocument.getElementById(\'pwa-install-close\').addEventListener(\'click\',function(){box.hidden=true;try{localStorage.setItem(\'pwa-install-dismissed\',\'1\')}catch(e){}});\nwindow.addEventListener(\'appinstalled\',function(){box.hidden=true});\nvar ios=/iphone|ipad|ipod/i.test(navigator.userAgent);\nif(ios){txt.textContent=\'Tap Share, then “Add to Home Screen”.\';btn.textContent=\'How to install\';btn.addEventListener(\'click\',function(){txt.textContent=\'In Safari: tap the Share button below, scroll, then tap “Add to Home Screen”.\'});setTimeout(function(){box.hidden=false},2500)}\n})();\n</script>\n'
+
 FOOTER = (
     ADS_HTML
     + "<footer><p><a href=/>Reelzyn home</a> · "
@@ -205,6 +214,7 @@ FOOTER = (
     "Respect creators &amp; platform terms.</small>"
     "<p><small>Hero animation adapted from ThreeUI Community "
     "(MIT, © 2026 Meng To).</small></p></footer>"
+    + PWA_HTML
 )
 
 
@@ -936,6 +946,18 @@ class H(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/health":
             return self.send_json({"ok": True})
+        if path in ("/manifest.webmanifest", "/sw.js",
+                    "/icons/icon-192.png", "/icons/icon-512.png",
+                    "/icons/apple-touch-icon.png"):
+            fp = os.path.join(os.path.dirname(__file__), "pwa", path.lstrip("/"))
+            try:
+                data = open(fp, "rb").read()
+            except OSError:
+                return self.send_body(b"Not found", "text/plain", 404)
+            ctype = ("application/manifest+json" if path.endswith(".webmanifest")
+                     else "application/javascript" if path.endswith(".js")
+                     else "image/png")
+            return self.send_body(data, ctype)
         if path == "/robots.txt":
             b = f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n".encode()
             return self.send_body(b, "text/plain")
