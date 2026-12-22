@@ -28,9 +28,7 @@ ANALYTICS_ID = os.environ.get("ANALYTICS_ID", "").strip()
 FAVICON = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' "
     "viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' "
-    "fill='%23ffd60a'/%3E%3Ctext x='50' y='68' font-size='60' "
-    "text-anchor='middle' font-family='Arial' font-weight='bold'%3ER"
-    "%3C/text%3E%3C/svg%3E"
+    "fill='%230aa37e'/%3E%3Cpolygon points='38,28 38,72 74,50' fill='white'/%3E%3C/svg%3E"
 )
 
 CSS = """*{box-sizing:border-box}html{min-height:100%}
@@ -61,7 +59,10 @@ label{display:block;margin:12px 0 4px}input[type=file]{background:#fff;color:#00
 /* Soft Light default + Dark toggle (Dec 22) */
 :root{color-scheme:light}
 body{color:#12312b;background:linear-gradient(180deg,#eef7f4,#f7fbf9 45%,#e8f3ef);background-attachment:fixed}
-.brand{background:#fff;border-color:#cfe5dd;color:#12312b;box-shadow:0 4px 14px rgba(18,49,43,.08)}
+.site-header{display:flex;align-items:center;min-height:48px;margin:0 0 18px;padding-right:184px}
+.brand{display:inline-flex;gap:10px;align-items:center;background:transparent;border:0;color:#12312b;box-shadow:none;padding:0;border-radius:0;font-size:25px;line-height:1;letter-spacing:-.5px}
+.brand-mark{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#0bb58d,#07856e);box-shadow:0 7px 18px rgba(10,163,126,.28)}
+.brand-mark svg{width:18px;height:18px;display:block;margin-left:2px}
 .hero{background:linear-gradient(135deg,#ffffff,#e6f4ef);border-color:#cfe5dd;box-shadow:0 18px 50px rgba(18,49,43,.12)}
 .hero h1 span{background:linear-gradient(90deg,#0aa37e,#0b7f6e);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{color:#3d5a53}.badges span{background:#fff;border-color:#cfe5dd;color:#12312b}
@@ -73,10 +74,13 @@ small{color:#5a726a}a{color:#0b7f6e}
 footer{background:#fff;border-color:#d9eae3;color:#3d5a53}
 .grid a{background:#fff;border-color:#d9eae3;color:#12312b;box-shadow:0 6px 18px rgba(18,49,43,.06)}
 .grid a:hover{background:#eef7f4;border-color:#0aa37e}
-#theme-toggle{position:fixed;top:14px;right:14px;z-index:99998;width:auto;margin:0;padding:8px 14px;border-radius:999px;background:#fff;color:#12312b;border:1px solid #cfe5dd;box-shadow:0 6px 18px rgba(18,49,43,.14);font-size:14px}
+#theme-toggle{position:fixed;top:22px;right:16px;z-index:99998;display:flex;gap:2px;max-width:calc(100vw - 32px);padding:4px;border-radius:999px;background:#fff;border:1px solid #d9eae3;box-shadow:0 8px 24px rgba(18,49,43,.13)}
+#theme-toggle button{width:auto;margin:0;padding:7px 13px;border-radius:999px;background:transparent;color:#5a726a;box-shadow:none;font-size:14px;line-height:1.2;white-space:nowrap}
+#theme-toggle button.active{background:#0aa37e;color:#fff}
+@media(max-width:390px){.site-header{padding-right:164px}.brand{font-size:22px;gap:8px}.brand-mark{width:39px;height:39px;flex-basis:39px;border-radius:12px}#theme-toggle{right:12px}#theme-toggle button{padding:7px 10px;font-size:13px}}
 html[data-theme=dark]{color-scheme:dark}
 html[data-theme=dark] body{color:#eafff7;background:radial-gradient(900px 500px at 15% -5%,rgba(10,163,126,.28),transparent 60%),linear-gradient(160deg,#04120e,#07231c 55%,#03100c)}
-html[data-theme=dark] .brand{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#eafff7}
+html[data-theme=dark] .brand{background:transparent;border:0;color:#eafff7;box-shadow:none}
 html[data-theme=dark] .hero{background:linear-gradient(135deg,#0a2a22,#04120e);border-color:rgba(255,255,255,.16)}
 html[data-theme=dark] .hero h1{color:#fff}html[data-theme=dark] .hero h1 span{background:linear-gradient(90deg,#35d6ae,#7ff0d4);-webkit-background-clip:text;background-clip:text;color:transparent}
 html[data-theme=dark] .hero p{color:#cfeee4}html[data-theme=dark] .badges span{background:rgba(0,0,0,.30);border-color:rgba(255,255,255,.18);color:#eafff7}
@@ -85,7 +89,9 @@ html[data-theme=dark] input,html[data-theme=dark] textarea,html[data-theme=dark]
 html[data-theme=dark] small{color:#a9cabe}html[data-theme=dark] a{color:#35d6ae}
 html[data-theme=dark] footer{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.12);color:#cfeee4}
 html[data-theme=dark] .grid a{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#eafff7}
-html[data-theme=dark] #theme-toggle{background:#0a2a22;color:#eafff7;border-color:rgba(255,255,255,.20)}
+html[data-theme=dark] #theme-toggle{background:#0a2a22;border-color:rgba(255,255,255,.20)}
+html[data-theme=dark] #theme-toggle button{color:#a9cabe}
+html[data-theme=dark] #theme-toggle button.active{background:#0aa37e;color:#fff}
 """
 
 TOOL_JS = """<script>
@@ -224,8 +230,12 @@ ADS_HTML = (
 
 PWA_HTML = '<!-- PWA install -->\n<div id="pwa-install" hidden style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:430px;margin:auto;background:#151d27;color:#fff;border:1px solid #35d07f;border-radius:16px;padding:14px;font-family:system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.45)">\n<strong>Install Reelzyn</strong><div id="pwa-install-text" style="color:#b8c4d0;margin:6px 0 10px">Add it to your home screen like an app.</div>\n<button id="pwa-install-btn" style="width:auto;background:#35d07f;color:#04120a;border:0;border-radius:999px;padding:10px 18px;font-weight:800">Install app</button>\n<button id="pwa-install-close" aria-label="Close" style="width:auto;background:transparent;color:#fff;border:0;float:right;font-size:18px;padding:4px 8px;margin-top:0;box-shadow:none">×</button></div>\n<script>\n(function(){var deferred=null,box=document.getElementById(\'pwa-install\'),btn=document.getElementById(\'pwa-install-btn\'),txt=document.getElementById(\'pwa-install-text\');\nif(\'serviceWorker\' in navigator){window.addEventListener(\'load\',function(){navigator.serviceWorker.register(\'/sw.js\').catch(function(){})})}\nvar standalone=window.matchMedia(\'(display-mode: standalone)\').matches||window.navigator.standalone;\nif(standalone||localStorage.getItem(\'pwa-install-dismissed\'))return;\nwindow.addEventListener(\'beforeinstallprompt\',function(e){e.preventDefault();deferred=e;box.hidden=false});\nbtn.addEventListener(\'click\',function(){if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;box.hidden=true})}});\ndocument.getElementById(\'pwa-install-close\').addEventListener(\'click\',function(){box.hidden=true;try{localStorage.setItem(\'pwa-install-dismissed\',\'1\')}catch(e){}});\nwindow.addEventListener(\'appinstalled\',function(){box.hidden=true});\nvar ios=/iphone|ipad|ipod/i.test(navigator.userAgent);\nif(ios){txt.textContent=\'Tap Share, then “Add to Home Screen”.\';btn.textContent=\'How to install\';btn.addEventListener(\'click\',function(){txt.textContent=\'In Safari: tap the Share button below, scroll, then tap “Add to Home Screen”.\'});setTimeout(function(){box.hidden=false},2500)}\n})();\n</script>\n'
 
-THEME_HTML = """<button id=theme-toggle type=button aria-label='Switch light or dark mode'>☾ Dark</button>
-<script>(function(){var b=document.getElementById('theme-toggle');function paint(){var d=document.documentElement.dataset.theme==='dark';b.textContent=d?'☀ Light':'☾ Dark';var m=document.getElementById('theme-color');if(m)m.content=d?'#04120e':'#eef7f4';}b.addEventListener('click',function(){var d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d;try{localStorage.setItem('chigodz-theme',d)}catch(e){}paint();});paint();})();</script>"""
+BRAND_HTML = ("<header class=site-header><a class=brand href=/ aria-label='Reelzyn home'>"
+              "<span class=brand-mark aria-hidden=true><svg viewBox='0 0 24 24' focusable=false>"
+              "<path d='M7 4.5v15l13-7.5z' fill='#fff'/></svg></span><span>Reelzyn</span></a></header>")
+
+THEME_HTML = """<div id=theme-toggle role=group aria-label='Colour mode'><button type=button data-theme-choice=light>☀ Light</button><button type=button data-theme-choice=dark>☾ Dark</button></div>
+<script>(function(){var bs=document.querySelectorAll('[data-theme-choice]');function paint(){var d=document.documentElement.dataset.theme==='dark';bs.forEach(function(b){var on=(b.dataset.themeChoice==='dark')===d;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)});var m=document.getElementById('theme-color');if(m)m.content=d?'#04120e':'#eef7f4';}bs.forEach(function(b){b.addEventListener('click',function(){document.documentElement.dataset.theme=b.dataset.themeChoice;try{localStorage.setItem('chigodz-theme',b.dataset.themeChoice)}catch(e){}paint();})});paint();})();</script>"""
 
 FOOTER = (
     ADS_HTML
@@ -271,7 +281,7 @@ def home_html():
             "/",
             schema,
         )
-        + "<body><main><section class=hero><a class=brand href=/>⬇️ Reelzyn</a>"
+        + "<body><main>" + BRAND_HTML + "<section class=hero>"
         "<h1>Save your videos.<br><span>Keep them forever.</span></h1>"
         "<p>Download your own / permitted videos from TikTok, Instagram, "
         "Facebook &amp; Pinterest — paste the link, get the MP4.</p>"
@@ -407,7 +417,7 @@ def platform_html(path):
             path,
             schema,
         )
-        + f"<body><main><a class=brand href=/>⬇️ Reelzyn</a><h1>{name} Video Downloader</h1><p>{html.escape(intro)}</p>"
+        + "<body><main>" + BRAND_HTML + f"<h1>{name} Video Downloader</h1><p>{html.escape(intro)}</p>"
         + tool_html(placeholder)
         + f"<h2>How to save your own {name} video</h2><ol>{steps}</ol>"
         "<p>Creators use this to back up their catalogue before an account "
@@ -469,7 +479,7 @@ PAGES = {
 def page_html(path, title, body):
     return (
         head(f"{title} — Reelzyn", body[:155], path)
-        + f"<body><main><a class=brand href=/>⬇️ Reelzyn</a><h1>{html.escape(title)}</h1><p>{body}</p>"
+        + "<body><main>" + BRAND_HTML + f"<h1>{html.escape(title)}</h1><p>{body}</p>"
         + FOOTER
         + "</main></body></html>"
     )
@@ -864,7 +874,7 @@ def tool_page(path):
     faq="".join(f"<h3>{html.escape(q)}</h3><p>{html.escape(a)}</p>" for q,a in faqs)
     others=" · ".join(f"<a href={p}>{t}</a>" for p,(t,*_r) in TOOLS.items() if p!=path)
     return (head(f"{title} — Free Online | Reelzyn", desc, path, schema)
-      + f"<body><main><a class=brand href=/>⬇️ Reelzyn</a><h1>{html.escape(title)}</h1><p>{html.escape(desc)}</p>"
+      + "<body><main>" + BRAND_HTML + f"<h1>{html.escape(title)}</h1><p>{html.escape(desc)}</p>"
       + body + f"<h2>FAQ</h2>{faq}<p>More free tools: {others}</p>"
       + FOOTER + "</main></body></html>")
 
