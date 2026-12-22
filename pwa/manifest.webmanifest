@@ -1,7 +1,7 @@
 {
   "name": "Reelzyn \u2014 Video Downloader & Tools",
   "short_name": "Reelzyn",
-  "description": "Save your own TikTok, Instagram, Facebook and Pinterest videos, plus free tools.",
+  "description": "Save your own videos from any public link — TikTok, Instagram, Facebook, Pinterest, Drive, Dropbox or direct MP4 — plus free tools.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
