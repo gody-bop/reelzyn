@@ -29,7 +29,7 @@ FAVICON = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' "
     "viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' "
     "fill='%23ffd60a'/%3E%3Ctext x='50' y='68' font-size='60' "
-    "text-anchor='middle' font-family='Arial' font-weight='bold'%3ES"
+    "text-anchor='middle' font-family='Arial' font-weight='bold'%3ER"
     "%3C/text%3E%3C/svg%3E"
 )
 
@@ -57,7 +57,36 @@ footer{margin-top:34px;font-size:14px;text-align:center;background:rgba(0,0,0,.2
 .grid a{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);padding:16px;border-radius:14px;text-decoration:none;color:#fff;font-weight:600}
 .grid a:hover{background:rgba(255,255,255,.16);border-color:rgba(255,214,10,.6)}
 label{display:block;margin:12px 0 4px}input[type=file]{background:#fff;color:#000}
-@media(max-width:520px){.grid{grid-template-columns:1fr}.hero{padding:30px 16px 24px}}"""
+@media(max-width:520px){.grid{grid-template-columns:1fr}.hero{padding:30px 16px 24px}}
+/* Soft Light default + Dark toggle (Dec 22) */
+:root{color-scheme:light}
+body{color:#12312b;background:linear-gradient(180deg,#eef7f4,#f7fbf9 45%,#e8f3ef);background-attachment:fixed}
+.brand{background:#fff;border-color:#cfe5dd;color:#12312b;box-shadow:0 4px 14px rgba(18,49,43,.08)}
+.hero{background:linear-gradient(135deg,#ffffff,#e6f4ef);border-color:#cfe5dd;box-shadow:0 18px 50px rgba(18,49,43,.12)}
+.hero h1 span{background:linear-gradient(90deg,#0aa37e,#0b7f6e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:#3d5a53}.badges span{background:#fff;border-color:#cfe5dd;color:#12312b}
+.card{background:#fff;border-color:#d9eae3;box-shadow:0 10px 30px rgba(18,49,43,.08)}
+input,textarea,select{background:#f4faf7;color:#12312b;border-color:#cfe5dd}
+input:focus,textarea:focus,select:focus{border-color:#0aa37e;box-shadow:0 0 0 4px rgba(10,163,126,.18)}
+button{background:linear-gradient(90deg,#0aa37e,#0b8f73);color:#fff;box-shadow:0 8px 20px rgba(10,163,126,.30)}
+small{color:#5a726a}a{color:#0b7f6e}
+footer{background:#fff;border-color:#d9eae3;color:#3d5a53}
+.grid a{background:#fff;border-color:#d9eae3;color:#12312b;box-shadow:0 6px 18px rgba(18,49,43,.06)}
+.grid a:hover{background:#eef7f4;border-color:#0aa37e}
+#theme-toggle{position:fixed;top:14px;right:14px;z-index:99998;width:auto;margin:0;padding:8px 14px;border-radius:999px;background:#fff;color:#12312b;border:1px solid #cfe5dd;box-shadow:0 6px 18px rgba(18,49,43,.14);font-size:14px}
+html[data-theme=dark]{color-scheme:dark}
+html[data-theme=dark] body{color:#eafff7;background:radial-gradient(900px 500px at 15% -5%,rgba(10,163,126,.28),transparent 60%),linear-gradient(160deg,#04120e,#07231c 55%,#03100c)}
+html[data-theme=dark] .brand{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#eafff7}
+html[data-theme=dark] .hero{background:linear-gradient(135deg,#0a2a22,#04120e);border-color:rgba(255,255,255,.16)}
+html[data-theme=dark] .hero h1{color:#fff}html[data-theme=dark] .hero h1 span{background:linear-gradient(90deg,#35d6ae,#7ff0d4);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme=dark] .hero p{color:#cfeee4}html[data-theme=dark] .badges span{background:rgba(0,0,0,.30);border-color:rgba(255,255,255,.18);color:#eafff7}
+html[data-theme=dark] .card{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+html[data-theme=dark] input,html[data-theme=dark] textarea,html[data-theme=dark] select{background:#0a2a22;color:#eafff7;border-color:rgba(255,255,255,.18)}
+html[data-theme=dark] small{color:#a9cabe}html[data-theme=dark] a{color:#35d6ae}
+html[data-theme=dark] footer{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.12);color:#cfeee4}
+html[data-theme=dark] .grid a{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#eafff7}
+html[data-theme=dark] #theme-toggle{background:#0a2a22;color:#eafff7;border-color:rgba(255,255,255,.20)}
+"""
 
 TOOL_JS = """<script>
 function esc(s){let d=document.createElement('div');d.textContent=s||'';return d.innerHTML.replace(/"/g,'&quot;')}
@@ -155,7 +184,7 @@ def head(title, description, path, schema=None):
         f"<link rel=canonical href='{canonical}'>"
         f"<link rel=icon href=\"{FAVICON}\">"
         "<link rel=manifest href=/manifest.webmanifest>"
-        "<meta name=theme-color content='#120826'>"
+        "<meta name=theme-color id=theme-color content='#eef7f4'>"
         "<meta name=mobile-web-app-capable content=yes>"
         "<meta name=apple-mobile-web-app-capable content=yes>"
         "<meta name=apple-mobile-web-app-status-bar-style content=black-translucent>"
@@ -168,7 +197,7 @@ def head(title, description, path, schema=None):
         "<meta name='twitter:card' content='summary'>"
         f"<meta name='twitter:title' content='{t}'>"
         f"<meta name='twitter:description' content='{d}'>"
-        f"{analytics_html()}{schema_html}<style>{CSS}</style></head>"
+        f"{analytics_html()}{schema_html}<script>(function(){{try{{var t=localStorage.getItem('chigodz-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}}catch(e){{}}}})();</script><style>{CSS}</style></head>"
     )
 
 
@@ -193,7 +222,10 @@ ADS_HTML = (
     "<script src='https://bellnewyork.org/22/d1d6a4a6b9bfaa5bcd1f8efdbb9e4b1a'></script></div>"
 )
 
-PWA_HTML = '<!-- PWA install -->\n<div id="pwa-install" hidden style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:430px;margin:auto;background:#151d27;color:#fff;border:1px solid #35d07f;border-radius:16px;padding:14px;font-family:system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.45)">\n<strong>Install Reelzyn</strong><div id="pwa-install-text" style="color:#b8c4d0;margin:6px 0 10px">Add it to your home screen like an app.</div>\n<button id="pwa-install-btn" style="background:#35d07f;color:#04120a;border:0;border-radius:999px;padding:10px 18px;font-weight:800">Install app</button>\n<button id="pwa-install-close" aria-label="Close" style="background:transparent;color:#fff;border:0;float:right;font-size:18px">×</button></div>\n<script>\n(function(){var deferred=null,box=document.getElementById(\'pwa-install\'),btn=document.getElementById(\'pwa-install-btn\'),txt=document.getElementById(\'pwa-install-text\');\nif(\'serviceWorker\' in navigator){window.addEventListener(\'load\',function(){navigator.serviceWorker.register(\'/sw.js\').catch(function(){})})}\nvar standalone=window.matchMedia(\'(display-mode: standalone)\').matches||window.navigator.standalone;\nif(standalone||localStorage.getItem(\'pwa-install-dismissed\'))return;\nwindow.addEventListener(\'beforeinstallprompt\',function(e){e.preventDefault();deferred=e;box.hidden=false});\nbtn.addEventListener(\'click\',function(){if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;box.hidden=true})}});\ndocument.getElementById(\'pwa-install-close\').addEventListener(\'click\',function(){box.hidden=true;try{localStorage.setItem(\'pwa-install-dismissed\',\'1\')}catch(e){}});\nwindow.addEventListener(\'appinstalled\',function(){box.hidden=true});\nvar ios=/iphone|ipad|ipod/i.test(navigator.userAgent);\nif(ios){txt.textContent=\'Tap Share, then “Add to Home Screen”.\';btn.textContent=\'How to install\';btn.addEventListener(\'click\',function(){txt.textContent=\'In Safari: tap the Share button below, scroll, then tap “Add to Home Screen”.\'});setTimeout(function(){box.hidden=false},2500)}\n})();\n</script>\n'
+PWA_HTML = '<!-- PWA install -->\n<div id="pwa-install" hidden style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:430px;margin:auto;background:#151d27;color:#fff;border:1px solid #35d07f;border-radius:16px;padding:14px;font-family:system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.45)">\n<strong>Install Reelzyn</strong><div id="pwa-install-text" style="color:#b8c4d0;margin:6px 0 10px">Add it to your home screen like an app.</div>\n<button id="pwa-install-btn" style="width:auto;background:#35d07f;color:#04120a;border:0;border-radius:999px;padding:10px 18px;font-weight:800">Install app</button>\n<button id="pwa-install-close" aria-label="Close" style="width:auto;background:transparent;color:#fff;border:0;float:right;font-size:18px;padding:4px 8px;margin-top:0;box-shadow:none">×</button></div>\n<script>\n(function(){var deferred=null,box=document.getElementById(\'pwa-install\'),btn=document.getElementById(\'pwa-install-btn\'),txt=document.getElementById(\'pwa-install-text\');\nif(\'serviceWorker\' in navigator){window.addEventListener(\'load\',function(){navigator.serviceWorker.register(\'/sw.js\').catch(function(){})})}\nvar standalone=window.matchMedia(\'(display-mode: standalone)\').matches||window.navigator.standalone;\nif(standalone||localStorage.getItem(\'pwa-install-dismissed\'))return;\nwindow.addEventListener(\'beforeinstallprompt\',function(e){e.preventDefault();deferred=e;box.hidden=false});\nbtn.addEventListener(\'click\',function(){if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;box.hidden=true})}});\ndocument.getElementById(\'pwa-install-close\').addEventListener(\'click\',function(){box.hidden=true;try{localStorage.setItem(\'pwa-install-dismissed\',\'1\')}catch(e){}});\nwindow.addEventListener(\'appinstalled\',function(){box.hidden=true});\nvar ios=/iphone|ipad|ipod/i.test(navigator.userAgent);\nif(ios){txt.textContent=\'Tap Share, then “Add to Home Screen”.\';btn.textContent=\'How to install\';btn.addEventListener(\'click\',function(){txt.textContent=\'In Safari: tap the Share button below, scroll, then tap “Add to Home Screen”.\'});setTimeout(function(){box.hidden=false},2500)}\n})();\n</script>\n'
+
+THEME_HTML = """<button id=theme-toggle type=button aria-label='Switch light or dark mode'>☾ Dark</button>
+<script>(function(){var b=document.getElementById('theme-toggle');function paint(){var d=document.documentElement.dataset.theme==='dark';b.textContent=d?'☀ Light':'☾ Dark';var m=document.getElementById('theme-color');if(m)m.content=d?'#04120e':'#eef7f4';}b.addEventListener('click',function(){var d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d;try{localStorage.setItem('chigodz-theme',d)}catch(e){}paint();});paint();})();</script>"""
 
 FOOTER = (
     ADS_HTML
@@ -215,6 +247,7 @@ FOOTER = (
     "<p><small>Hero animation adapted from ThreeUI Community "
     "(MIT, © 2026 Meng To).</small></p></footer>"
     + PWA_HTML
+    + THEME_HTML
 )
 
 
@@ -446,8 +479,8 @@ def valid(url):
     p = urlparse(url.strip())
     if p.scheme not in ("http", "https"):
         return "Paste a full https URL"
-    h = (p.hostname or "").lower()
-    if "youtube" in h or "youtu.be" in h:
+    h = (p.hostname or "").lower().rstrip(".")
+    if h == "youtu.be" or h == "youtube.com" or h.endswith(".youtube.com"):
         return "YouTube not supported"
     if not any(h == a or h.endswith("." + a) for a in ALLOWED):
         return "Only TikTok, Instagram, Facebook, Pinterest URLs"
@@ -743,7 +776,7 @@ TOOLS = {
    <p id=out><b>0</b> words · <b>0</b> characters</p></div><script>
    function count(){let v=t.value,w=(v.trim().match(/\\S+/g)||[]).length,
    s=(v.match(/[.!?]+/g)||[]).length;
-   out.innerHTML=`<b>${w}</b> words · <b>${v.length}</b> characters · <b>${s}</b> sentences · ~<b>${Math.max(1,Math.round(w/200))}</b> min read`}
+   out.innerHTML=`<b>${w}</b> words · <b>${v.length}</b> characters · <b>${s}</b> sentences · ~<b>${w?Math.max(1,Math.round(w/200)):0}</b> min read`}
    </script>""",
    [("Is my text uploaded?","No, counting happens in your browser."),
     ("What counts as a word?","Groups of characters separated by spaces.")]),
@@ -838,12 +871,15 @@ def tool_page(path):
 def parse_multipart_files(body, content_type):
     """Return [(filename, bytes), ...] for every file part in a
     multipart/form-data body. Empty list if the body is not multipart."""
-    m = re.search(r"boundary=(.+)", content_type or "")
+    m = re.search(r"boundary=([^;]+)", content_type or "")
     if not m:
         return []
-    boundary = ("--" + m.group(1).strip().strip('"')).encode()
+    boundary = re.escape(("--" + m.group(1).strip().strip('"')).encode())
+    # A real delimiter is "--boundary" followed by CRLF or "--" (end);
+    # boundary-like bytes inside a file must not split it.
+    parts = re.split(boundary + rb"(?=\r\n|--)", body)
     files = []
-    for part in body.split(boundary):
+    for part in parts:
         if part.startswith(b"\r\n"):
             part = part[2:]
         head_b, sep, data = part.partition(b"\r\n\r\n")
@@ -924,6 +960,8 @@ def pdf_to_text(filename, data):
     return "\n\n".join(parts).strip(), len(reader.pages)
 
 class H(BaseHTTPRequestHandler):
+    _head_only = False
+
     def log_message(self, *a):
         pass
 
@@ -933,17 +971,39 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
-        self.wfile.write(b)
+        if not self._head_only:
+            self.wfile.write(b)
 
     def send_body(self, b, content_type, code=200):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
-        self.wfile.write(b)
+        if not self._head_only:
+            self.wfile.write(b)
+
+    def do_HEAD(self):
+        # Uptime/health checkers use HEAD; BaseHTTPRequestHandler would
+        # otherwise answer 501. Never trigger a download for HEAD.
+        if urlparse(self.path).path.startswith("/api/"):
+            self._head_only = True
+            return self.send_json({"error": "Method not allowed"}, 405)
+        self._head_only = True
+        return self.do_GET()
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path != "/" and path.endswith("/"):
+            stripped = path.rstrip("/")
+            if stripped in TOOLS or stripped in PLATFORMS or stripped in PAGES \
+                    or stripped in ("/dmca", "/health", "/robots.txt",
+                                    "/sitemap.xml", "/manifest.webmanifest",
+                                    "/sw.js"):
+                self.send_response(301)
+                self.send_header("Location", stripped)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
         if path == "/health":
             return self.send_json({"ok": True})
         if path in ("/manifest.webmanifest", "/sw.js",
@@ -989,8 +1049,16 @@ class H(BaseHTTPRequestHandler):
             if err:
                 return self.send_json({"error": err}, 400)
             with tempfile.TemporaryDirectory() as td:
-                r = run_ytdlp(["-f", "mp4/best", "-o", os.path.join(td, "video.%(ext)s"), url], 300)
-                files = [os.path.join(td, f) for f in os.listdir(td)]
+                try:
+                    r = run_ytdlp(["-f", "mp4/best", "-o", os.path.join(td, "video.%(ext)s"), url], 300)
+                except subprocess.TimeoutExpired:
+                    return self.send_json({"error": "Download timed out, try again"}, 504)
+                except FileNotFoundError:
+                    return self.send_json({"error": "Downloader unavailable on server"}, 503)
+                # Ignore partial/resume files; prefer the finished video.
+                files = [os.path.join(td, f) for f in os.listdir(td)
+                         if not f.endswith((".part", ".ytdl"))]
+                files.sort(key=lambda f: os.path.getsize(f), reverse=True)
                 if r.returncode or not files:
                     return self.send_json(
                         {"error": "Download failed. Public/permitted video only; login/private blocked."}, 502)
@@ -1113,6 +1181,8 @@ class H(BaseHTTPRequestHandler):
             r = run_ytdlp(["-j", "--skip-download", url], 90)
         except subprocess.TimeoutExpired:
             return self.send_json({"error": "Timed out"}, 504)
+        except FileNotFoundError:
+            return self.send_json({"error": "Downloader unavailable on server"}, 503)
         if r.returncode:
             return self.send_json(
                 {"error": "Could not fetch. Public/permitted video only; login/private blocked."}, 502)
