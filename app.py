@@ -1186,8 +1186,11 @@ def _clip_classify_error(text):
     t = (text or "").lower()
     if "drm" in t:
         return "That video is DRM-protected, so it can't be downloaded from a link."
-    if any(k in t for k in ("private", "login", "log in", "sign in", "age",
-                            "not available in your country", "geo")):
+    if "not a bot" in t or "confirm you" in t or "429" in t or "too many requests" in t:
+        return ("That platform blocked the server's first try. "
+                "Tap Load link again in a moment, or upload the file.")
+    if any(k in t for k in ("private", "login required", "log in", "age-restricted",
+                            "age restricted", "not available in your country")):
         return ("That video looks private or needs sign-in. Make it public "
                 "('anyone with the link') and try again.")
     return None
@@ -1202,8 +1205,16 @@ def _ytdlp_strategies(url):
         strategies.append(["--impersonate", "chrome"])
     except Exception:
         pass
+    strategies.append([])  # plain: Reelzyn /api/info path, often passes
     strategies.append(["--user-agent", CLIP_DESKTOP_UA, "--referer", url])
     strategies.append(["--user-agent", CLIP_MOBILE_UA, "--referer", url])
+    if host.endswith(("youtube.com", "youtu.be")):
+        # YouTube's "Sign in to confirm you're not a bot" wall hits some
+        # player clients and not others; android_vr/ios usually pass and
+        # still offer a progressive MP4.
+        for client in ("android_vr", "ios", "tv_embedded", "web_safari"):
+            strategies.append(["--extractor-args",
+                               f"youtube:player_client={client}"])
     if host.endswith("tiktok.com"):
         strategies.append([
             "--extractor-args",
