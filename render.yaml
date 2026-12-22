@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: saveclip
+    name: reelzyn
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt

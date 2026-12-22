@@ -1,24 +1,29 @@
-# SaveClip prototype
-TikTok/Instagram/Facebook/Pinterest URL downloader. No YouTube.
+# Reelzyn
+Any-public-video-link downloader (TikTok/Instagram/Facebook/Pinterest,
+Drive/Dropbox, direct MP4 and other public video pages) plus free tools.
 Own/permitted content only; no login/cookies/DRM/private bypass.
+Copyright disclaimer + Chigodz ownership line are in the footer of every
+page; wording is "Free", never "Free forever".
 
 ## Run
 ```
-cd ~/workspace/goals/1k-a-month-online/downloader
-.venv/bin/python app.py
-# http://localhost:8765
+cd ~/workspace/goals/1k-a-month-online/reelzyn-repo
+python3 app.py
+# http://localhost:8765  (PORT env overrides)
 ```
-yt-dlp 2026.12.12 in .venv (with curl-cffi impersonation).
+Stdlib HTTP server (no Flask). Dependencies (requirements.txt): yt-dlp
+(with curl-cffi impersonation) and pypdf; MP4-to-MP3 needs ffmpeg
+(installed in the Dockerfile).
 
-## Tested 2026-12-18
-- UI loads, YouTube URL rejected.
-- Public TikTok info fetch works (yt-dlp -j).
-- Own Curiosity Cut Dune TikTok was age-gated/login-required -> correctly blocked, no bypass.
+## Environment
+- `SITE_URL` — public base URL for canonical/sitemap/robots.
+- `DMCA_CONTACT_EMAIL` — takedown contact shown on /dmca when set.
+- `ANALYTICS_ID` — GA measurement ID; gtag only injected when set.
 
 ## Limits
 - Platforms block datacenter IPs / age-gated / private / login posts often; Instagram/Facebook frequently require login (not bypassed).
-- 200MB max, no playlist, MP4/best.
+- 500MB max, no playlist, MP4/best. SSRF-hardened fetch: public IPs only,
+  standard ports, pinned connections, every redirect/media host revalidated.
 - Platform ToS + copyright risk remains even with disclaimer; app stores often reject downloaders.
-- Hosting: needs VPS (bandwidth heavy), domain, HTTPS, rate-limit, abuse/DMCA page. Free hosts may block yt-dlp/IP.
-- Monetization: ad slot + premium placeholders in UI. AdSense may reject downloader sites; alternatives are lower-quality ad networks. Premium needs payment processor (Stripe/Paystack/Flutterwave) + accounts.
-- Traffic is the hard part: SEO "tiktok downloader" is saturated; tutorial Shorts/TikToks needed.
+- Monetization: Adsterra slots live. Payout route still to finish (see
+  project memory); never click own ads.

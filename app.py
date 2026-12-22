@@ -99,15 +99,19 @@ html[data-theme=dark] #theme-toggle button.active{background:#0aa37e;color:#fff}
 
 TOOL_JS = """<script>
 function esc(s){let d=document.createElement('div');d.textContent=s||'';return d.innerHTML.replace(/"/g,'&quot;')}
-async function info(){out.textContent='Loading…';
+let checkedUrl='';
+async function info(){let v=u.value.trim();
+ if(!v){out.textContent='❌ Paste any public video link first.';return}
+ out.textContent='Loading…';
  try{
- let r=await fetch('/api/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value})});
+ let r=await fetch('/api/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:v})});
  let d=await r.json().catch(()=>({error:'Server error, try again'}));
  if(d.error){out.textContent='❌ '+d.error;return}
+ checkedUrl=v;
  out.innerHTML=`<p><b>${esc(d.title)}</b> ${d.duration?'• '+esc(String(d.duration))+'s':''}</p>${d.thumbnail&&/^https:\\/\\//.test(d.thumbnail)?`<img src="${esc(d.thumbnail)}" alt="">`:''}
  <button onclick="dl()">Download MP4</button>`}
  catch(e){out.textContent='❌ Connection failed. Check your internet and try again.'}}
-function dl(){location='/api/download?url='+encodeURIComponent(u.value)}
+function dl(){location='/api/download?url='+encodeURIComponent(checkedUrl||u.value.trim())}
 </script>"""
 
 # ThreeUI Community "DotMatrixBackground" shader, adapted to raw WebGL
@@ -258,8 +262,32 @@ ADS_HTML = (
     "<script src='https://bellnewyork.org/22/d1d6a4a6b9bfaa5bcd1f8efdbb9e4b1a'></script></div>"
 )
 
-PWA_HTML = '<!-- PWA install -->\n<div id="pwa-install" hidden style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:430px;margin:auto;background:#151d27;color:#fff;border:1px solid #35d07f;border-radius:16px;padding:14px;font-family:system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.45);transition:transform .6s ease,opacity .6s ease">\n<strong>Install Reelzyn</strong><div id="pwa-install-text" style="color:#b8c4d0;margin:6px 0 10px">Add it to your home screen like an app.</div>\n<button id="pwa-install-btn" style="width:auto;background:#35d07f;color:#04120a;border:0;border-radius:999px;padding:10px 18px;font-weight:800">Install app</button>\n<button id="pwa-install-close" aria-label="Close" style="width:auto;background:transparent;color:#fff;border:0;float:right;font-size:18px;padding:4px 8px;margin-top:0;box-shadow:none">×</button></div>\n<script>\n(function(){var deferred=null,box=document.getElementById(\'pwa-install\'),btn=document.getElementById(\'pwa-install-btn\'),txt=document.getElementById(\'pwa-install-text\');\nif(\'serviceWorker\' in navigator){window.addEventListener(\'load\',function(){navigator.serviceWorker.register(\'/sw.js\').catch(function(){})})}\nvar standalone=window.matchMedia(\'(display-mode: standalone)\').matches||window.navigator.standalone;\nif(standalone||localStorage.getItem(\'pwa-install-dismissed\'))return;\nfunction showInstall(){box.hidden=false;box.style.transition=\'transform .6s ease,opacity .6s ease\';box.style.transform=\'translateY(0)\';box.style.opacity=\'1\';setTimeout(function(){box.style.transform=\'translateY(140%)\';box.style.opacity=\'0\';setTimeout(function(){box.hidden=true},650)},5000)}window.addEventListener(\'beforeinstallprompt\',function(e){e.preventDefault();deferred=e;setTimeout(showInstall,45000)});\nbtn.addEventListener(\'click\',function(){if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;box.hidden=true})}});\ndocument.getElementById(\'pwa-install-close\').addEventListener(\'click\',function(){box.hidden=true;try{localStorage.setItem(\'pwa-install-dismissed\',\'1\')}catch(e){}});\nwindow.addEventListener(\'appinstalled\',function(){box.hidden=true});\nvar ios=/iphone|ipad|ipod/i.test(navigator.userAgent);\nif(ios){txt.textContent=\'Tap Share, then “Add to Home Screen”.\';btn.textContent=\'How to install\';btn.addEventListener(\'click\',function(){txt.textContent=\'In Safari: tap the Share button below, scroll, then tap “Add to Home Screen”.\'});setTimeout(showInstall,45000)}\n})();\n</script>\n'
-
+PWA_HTML = '''<!-- PWA install -->
+<div id="pwa-install" hidden style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;max-width:430px;margin:auto;background:#151d27;color:#fff;border:1px solid #35d07f;border-radius:16px;padding:14px;font-family:system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.45);transform:translateY(140%);opacity:0;transition:transform .6s ease,opacity .6s ease">
+<strong>Install Reelzyn</strong><div id="pwa-install-text" style="color:#b8c4d0;margin:6px 0 10px">Add it to your home screen like an app.</div>
+<button id="pwa-install-btn" style="width:auto;background:#35d07f;color:#04120a;border:0;border-radius:999px;padding:10px 18px;font-weight:800">Install app</button>
+<button id="pwa-install-close" aria-label="Close" style="width:auto;background:transparent;color:#fff;border:0;float:right;font-size:18px;padding:4px 8px;margin-top:0;box-shadow:none">×</button></div>
+<script>
+(function(){var deferred=null,box=document.getElementById('pwa-install'),btn=document.getElementById('pwa-install-btn'),txt=document.getElementById('pwa-install-text'),hideTimer=null,shown=false;
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}
+var standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
+var dismissed=false;try{dismissed=!!localStorage.getItem('pwa-install-dismissed')}catch(e){}
+if(standalone||dismissed)return;
+function hideInstall(){if(hideTimer){clearTimeout(hideTimer);hideTimer=null}box.style.transform='translateY(140%)';box.style.opacity='0';setTimeout(function(){box.hidden=true},650)}
+function showInstall(){if(shown||box.hidden===false)return;shown=true;box.hidden=false;requestAnimationFrame(function(){requestAnimationFrame(function(){box.style.transform='translateY(0)';box.style.opacity='1'})});hideTimer=setTimeout(hideInstall,5000)}
+// Touching/focusing the popup cancels the auto-hide so it cannot slide
+// away while the user is tapping Install or reading iOS instructions.
+box.addEventListener('pointerdown',function(){if(hideTimer){clearTimeout(hideTimer);hideTimer=null}});
+box.addEventListener('focusin',function(){if(hideTimer){clearTimeout(hideTimer);hideTimer=null}});
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;setTimeout(showInstall,45000)});
+btn.addEventListener('click',function(){if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;hideInstall()})}});
+document.getElementById('pwa-install-close').addEventListener('click',function(){hideInstall();try{localStorage.setItem('pwa-install-dismissed','1')}catch(e){}});
+window.addEventListener('appinstalled',function(){hideInstall()});
+var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+if(ios){txt.textContent='Tap Share, then \u201cAdd to Home Screen\u201d.';btn.textContent='How to install';btn.addEventListener('click',function(){txt.textContent='In Safari: tap the Share button below, scroll, then tap \u201cAdd to Home Screen\u201d.'});setTimeout(showInstall,45000)}
+})();
+</script>
+'''
 BRAND_HTML = ("<header class=site-header><a class=brand href=/ aria-label='Reelzyn home'>"
               "<span class=brand-mark aria-hidden=true><svg viewBox='0 0 24 24' focusable=false>"
               "<path d='M7 4.5v15l13-7.5z' fill='#fff'/></svg></span><span>Reelzyn</span></a></header>")
@@ -523,6 +551,8 @@ def valid(url):
         _clip_validate(normalize_clip_url(url.strip()))
     except ClipFetchError as e:
         return str(e)
+    except ValueError:
+        return "That link does not look like a valid URL."
     return None
 
 
@@ -814,7 +844,7 @@ TOOLS = {
  "/word-counter": ("Word Counter",
    "Count words, characters, sentences and reading time instantly. Free online word counter, text stays in your browser.",
    """<div class=card><textarea id=t rows=10 placeholder="Paste your text here..." oninput=count()></textarea>
-   <p id=out><b>0</b> words · <b>0</b> characters</p></div><script>
+   <p id=out><b>0</b> words · <b>0</b> characters · <b>0</b> sentences · ~<b>0</b> min read</p></div><script>
    function count(){let v=t.value,w=(v.trim().match(/\\S+/g)||[]).length,
    s=(v.match(/[.!?]+/g)||[]).length;
    out.innerHTML=`<b>${w}</b> words · <b>${v.length}</b> characters · <b>${s}</b> sentences · ~<b>${w?Math.max(1,Math.round(w/200)):0}</b> min read`}
@@ -841,9 +871,20 @@ TOOLS = {
     ("Which formats?","JPG, PNG, WebP and most phone photos. Output is JPG.")]),
  "/mp4-to-mp3": ("MP4 to MP3 Converter",
    "Convert MP4 video to MP3 audio free online. Upload a video you own, download the MP3. Max 50MB.",
-   """<div class=card><form method=post action=/api/mp4-to-mp3 enctype=multipart/form-data>
-   <label>Choose MP4 video (max 50MB)</label><input type=file name=file accept="video/mp4,video/*" required>
-   <button>Convert to MP3</button></form><p><small>Only convert videos you own or may use. Files are processed then deleted.</small></p></div>""",
+   """<div class=card><label>Choose MP4 video (max 50MB)</label><input type=file id=f accept="video/mp4,video/*">
+   <button onclick=go()>Convert to MP3</button><p id=out></p>
+   <p><small>Only convert videos you own or may use. Files are processed then deleted.</small></p></div>
+   <script>
+   async function go(){let file=f.files[0];if(!file)return alert('Choose MP4 video');
+   if(file.size>50000000){out.textContent='❌ File too large, max 50MB';return}
+   out.textContent='Converting…';
+   try{let fd=new FormData();fd.append('file',file);
+   let r=await fetch('/api/mp4-to-mp3',{method:'POST',body:fd});
+   if(!r.ok){let d=await r.json().catch(()=>({}));throw new Error(d.error||'Conversion failed, try again')}
+   let b=await r.blob(),a=document.createElement('a');
+   a.href=URL.createObjectURL(b);a.download='audio.mp3';a.click();out.textContent='Done ✓'}
+   catch(e){out.textContent='❌ '+e.message}}
+   </script>""",
    [("Is MP4 to MP3 free?","Yes for files up to 50MB."),
     ("What quality is the MP3?","192kbps stereo MP3.")]),
  "/merge-pdf": ("Merge PDF",
@@ -865,7 +906,7 @@ TOOLS = {
    "Extract text from a PDF free online. Copy the text or download as .txt. No signup, files are processed in memory and not stored.",
    """<div class=card><label>Choose PDF</label><input type=file id=f accept="application/pdf">
    <button onclick=go()>Extract text</button><textarea id=t rows=12 placeholder="Extracted text appears here"></textarea>
-   <button onclick="let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t.value],{type:'text/plain'}));a.download='extracted.txt';a.click()">Download .txt</button></div>
+   <button onclick="if(!t.value.trim())return alert('Extract text first');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t.value],{type:'text/plain'}));a.download='extracted.txt';a.click()">Download .txt</button></div>
    <script>
    async function go(){let file=f.files[0];if(!file)return alert('Choose PDF');t.value='Reading…';
    try{let fd=new FormData();fd.append('file',file);
@@ -1020,7 +1061,10 @@ class ClipFetchError(Exception):
 
 def normalize_clip_url(raw):
     """Drive/Dropbox share links -> direct-download URLs; else unchanged."""
-    u = urlparse((raw or "").strip())
+    try:
+        u = urlparse((raw or "").strip())
+    except ValueError:  # e.g. malformed IPv6 literal; validator rejects it
+        return (raw or "").strip()
     host = (u.hostname or "").lower()
     if host in ("drive.google.com", "docs.google.com"):
         m = re.search(r"/(?:file/)?d/([^/]+)", u.path)
@@ -1035,15 +1079,21 @@ def normalize_clip_url(raw):
     return (raw or "").strip()
 
 def _clip_validate(url):
-    u = urlparse(url)
+    try:
+        u = urlparse(url)
+        # .port/.hostname raise ValueError on malformed ports/IPv6/NFKC
+        # netlocs; that must be a clean 400, not a dropped connection.
+        username, password, host, raw_port = (
+            u.username, u.password, (u.hostname or "").lower(), u.port)
+    except ValueError:
+        raise ClipFetchError("That link does not look like a valid URL.", 400)
     if u.scheme not in ("http", "https"):
         raise ClipFetchError("Only http/https video links are supported.", 400)
-    if u.username or u.password:
+    if username or password:
         raise ClipFetchError("Links with embedded logins are not supported.", 400)
-    host = (u.hostname or "").lower()
     if not host or host == "localhost" or host.endswith(".local"):
         raise ClipFetchError("That link host is not allowed.", 400)
-    port = u.port or (443 if u.scheme == "https" else 80)
+    port = raw_port or (443 if u.scheme == "https" else 80)
     if port not in (80, 443):
         raise ClipFetchError("Only standard web ports are supported.", 400)
     try:
@@ -1086,10 +1136,18 @@ def _clip_safe_headers(headers):
 def _clip_open(url, headers=None):
     """Open one validated hop. Returns (HTTPResponse, socket)."""
     u, host, port, ips = _clip_validate(url)
-    target = u.path or "/"
+    # Quote spaces/non-ASCII/control chars: a raw target would corrupt
+    # the request line (and could smuggle extra headers).
+    target = quote(u.path or "/", safe="/%:@&=%+$,;~*'()!-._")
     if u.query:
-        target += "?" + u.query
-    host_hdr = f"[{host}]" if ":" in host else host
+        target += "?" + quote(u.query, safe="/%:@&=%+$,;~*'()!-._?")
+    if ":" in host:
+        host_hdr = f"[{host}]"
+    else:
+        try:
+            host_hdr = host.encode("idna").decode()
+        except (UnicodeError, ValueError):
+            raise ClipFetchError("That link host is not allowed.", 400)
     hdrs = {"User-Agent": CLIP_DESKTOP_UA,
             "Accept": "video/*,application/octet-stream;q=0.9,*/*;q=0.5",
             "Accept-Language": "en-US,en;q=0.9"}
@@ -1175,7 +1233,10 @@ CLIP_PAGE_HOSTS = ALLOWED + ("youtube.com", "youtu.be", "vimeo.com",
                              "twitter.com", "reddit.com", "streamable.com")
 
 def _clip_is_direct(url):
-    u = urlparse(url)
+    try:
+        u = urlparse(url)
+    except ValueError:
+        return False
     host = (u.hostname or "").lower()
     if host in ("drive.google.com", "docs.google.com", "drive.usercontent.google.com",
                 "www.dropbox.com", "dropbox.com", "dl.dropboxusercontent.com"):
@@ -1261,9 +1322,15 @@ def _clip_ytdlp_resolve(url):
                     headers = fmt.get("http_headers") or headers
                     break
         if media:
+            # SSRF: yt-dlp will fetch this media URL itself when piping,
+            # so its host must pass the same public-address check as a
+            # direct link (an extractor/redirect must not aim us inside).
+            _clip_validate(media)
             return {"media": media, "headers": headers,
                     "title": d.get("title"), "ext": d.get("ext") or "mp4",
-                    "size": size, "strategy": strategy}
+                    "size": size, "strategy": strategy,
+                    "duration": d.get("duration"),
+                    "thumbnail": d.get("thumbnail")}
     if last_reason:
         raise ClipFetchError(last_reason, 403)
     return None
@@ -1378,15 +1445,24 @@ def _ytdlp_stream(url, info):
            "--no-part", "-f", CLIP_FORMAT, "-o", "-"]
     cmd += (info.get("strategy") or [])
     cmd.append(url)
+    # stderr to a temp file, not a pipe: nobody drains a pipe while we
+    # stream stdout, so a chatty yt-dlp could fill it and deadlock.
+    err_file = tempfile.TemporaryFile()
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE)
+                                stderr=err_file)
     except FileNotFoundError:
+        err_file.close()
         return None
     first = proc.stdout.read(65536)
     if not first:
-        err = proc.stderr.read().decode("utf-8", "ignore") if proc.stderr else ""
-        proc.wait(timeout=10)
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill(); proc.wait()
+        err_file.seek(0)
+        err = err_file.read().decode("utf-8", "ignore")
+        err_file.close()
         reason = _clip_classify_error(err)
         if reason:
             raise ClipFetchError(reason, 403)
@@ -1394,10 +1470,21 @@ def _ytdlp_stream(url, info):
     title = re.sub(r"[^A-Za-z0-9._ -]", "_",
                    (info.get("title") or "video")).strip()[:100].rstrip(". ") or "video"
     ext = info.get("ext") if info.get("ext") in ("mp4", "webm", "mov") else "mp4"
+    def close():
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=10)
+        except Exception:
+            pass
+        err_file.close()
+    # No Content-Length: info["size"] may be filesize_approx, and a
+    # wrong declared length makes browsers hang or truncate the file.
     stream = ClipStream(f"{title}.{ext}",
                         "video/webm" if ext == "webm" else "video/mp4",
-                        info.get("size"), proc.stdout.read,
-                        lambda: (proc.kill(), proc.wait()))
+                        None, proc.stdout.read, close)
     stream._buf = first
     return stream
 
@@ -1445,14 +1532,18 @@ class H(BaseHTTPRequestHandler):
         b = json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         if not self._head_only:
             self.wfile.write(b)
 
-    def send_body(self, b, content_type, code=200):
+    def send_body(self, b, content_type, code=200, cache_control=None):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         if not self._head_only:
@@ -1471,7 +1562,10 @@ class H(BaseHTTPRequestHandler):
         url = parse_qs(urlparse(self.path).query).get("url", [""])[0]
         try:
             stream = clip_fetch_open(url)
-        except ClipFetchError as e:
+        except Exception as e:  # never drop the connection without a reply
+            if not isinstance(e, ClipFetchError):
+                e = ClipFetchError(
+                    "Couldn't fetch that link. Check it is public and try again.")
             b = json.dumps({"error": str(e)}).encode()
             self.send_response(e.code)
             self._clip_cors()
@@ -1542,7 +1636,11 @@ class H(BaseHTTPRequestHandler):
             ctype = ("application/manifest+json" if path.endswith(".webmanifest")
                      else "application/javascript" if path.endswith(".js")
                      else "image/png")
-            return self.send_body(data, ctype)
+            # sw.js/manifest must revalidate or PWA updates can sit in
+            # the browser HTTP cache long after a deploy.
+            cache = ("no-cache" if path in ("/sw.js", "/manifest.webmanifest")
+                     else "public, max-age=604800")
+            return self.send_body(data, ctype, cache_control=cache)
         if path == "/robots.txt":
             b = f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n".encode()
             return self.send_body(b, "text/plain")
@@ -1686,25 +1784,19 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"title": name if name not in ("", "download", "uc") else "Your video",
                                    "duration": None, "thumbnail": None,
                                    "extractor": "direct"})
+        # Same extractor strategies as the download path (impersonation,
+        # YouTube player clients, TikTok API host): plain yt-dlp alone
+        # failed links here that Download would have fetched fine, so
+        # the user never even saw the Download button.
         try:
-            r = run_ytdlp(["-j", "--skip-download", url], 90)
-        except subprocess.TimeoutExpired:
-            return self.send_json({"error": "That link took too long. Try again."}, 504)
-        except FileNotFoundError:
-            r = None
-        if r is not None and not r.returncode:
-            try:
-                d = json.loads(r.stdout.splitlines()[0])
-                return self.send_json({"title": d.get("title") or "Your video",
-                                       "duration": d.get("duration"),
-                                       "thumbnail": d.get("thumbnail"),
-                                       "extractor": d.get("extractor")})
-            except (ValueError, IndexError):
-                pass
-        if r is not None:
-            reason = _clip_classify_error(r.stderr)
-            if reason:
-                return self.send_json({"error": reason}, 403)
+            info = _clip_ytdlp_resolve(url)
+        except ClipFetchError as e:
+            return self.send_json({"error": str(e)}, e.code)
+        if info:
+            return self.send_json({"title": info.get("title") or "Your video",
+                                   "duration": info.get("duration"),
+                                   "thumbnail": info.get("thumbnail"),
+                                   "extractor": "yt-dlp"})
         # og:video fallback: page carries a playable stream
         try:
             if _clip_og_resolve(url):
