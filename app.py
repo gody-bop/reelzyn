@@ -286,6 +286,7 @@ FOOTER = (
     "does so on their own responsibility — Chigodz and Reelzyn are not "
     "liable for misuse. Respect creators and platform terms. "
     "Rights holders: <a href=/dmca>DMCA</a>.</small>"
+    "<p><small>© 2026 Chigodz. All rights reserved. Chigodz, Cutvyn and Reelzyn names, logos and software are owned by Chigodz.</small></p>"
     "<p><small>Hero animation adapted from ThreeUI Community "
     "(MIT, © 2026 Meng To).</small></p></footer>"
     + PWA_HTML
@@ -527,7 +528,9 @@ def valid(url):
 
 def run_ytdlp(args, timeout=120):
     return subprocess.run(
-        [YTDLP, "--no-playlist", "--no-warnings", "--max-filesize", "200M"] + args,
+        [YTDLP, "--no-playlist", "--no-warnings", "--max-filesize", "500M",
+         "--retries", "3", "--fragment-retries", "3",
+         "--socket-timeout", "30"] + args,
         capture_output=True, text=True, timeout=timeout,
     )
 
@@ -1062,17 +1065,39 @@ def _clip_validate(url):
         raise ClipFetchError("Could not resolve that link's host.", 502)
     return u, host, port, ips
 
-def _clip_open(url):
+CLIP_DESKTOP_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                   "AppleWebKit/537.36 (KHTML, like Gecko) "
+                   "Chrome/131.0.0.0 Safari/537.36")
+CLIP_MOBILE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                  "AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                  "Version/17.0 Mobile/15E148 Safari/604.1")
+
+def _clip_safe_headers(headers):
+    """Allowlist extractor headers for CDN fetches (no header injection)."""
+    out = {}
+    for k, v in (headers or {}).items():
+        lk = str(k).lower()
+        if lk in ("user-agent", "referer", "accept-language", "accept", "cookie"):
+            v = str(v).replace("\r", "").replace("\n", "")[:2000]
+            if v:
+                out[lk.title() if lk != "user-agent" else "User-Agent"] = v
+    return out
+
+def _clip_open(url, headers=None):
     """Open one validated hop. Returns (HTTPResponse, socket)."""
     u, host, port, ips = _clip_validate(url)
     target = u.path or "/"
     if u.query:
         target += "?" + u.query
     host_hdr = f"[{host}]" if ":" in host else host
-    req = (f"GET {target} HTTP/1.1\r\nHost: {host_hdr}\r\n"
-           "User-Agent: Mozilla/5.0 (compatible; ChigodzClipper/1.0)\r\n"
-           "Accept: video/*,application/octet-stream;q=0.9,*/*;q=0.5\r\n"
-           "Accept-Encoding: identity\r\nConnection: close\r\n\r\n").encode()
+    hdrs = {"User-Agent": CLIP_DESKTOP_UA,
+            "Accept": "video/*,application/octet-stream;q=0.9,*/*;q=0.5",
+            "Accept-Language": "en-US,en;q=0.9"}
+    hdrs.update(_clip_safe_headers(headers))
+    lines = [f"GET {target} HTTP/1.1", f"Host: {host_hdr}"]
+    lines += [f"{k}: {v}" for k, v in hdrs.items()]
+    lines += ["Accept-Encoding: identity", "Connection: close", "", ""]
+    req = "\r\n".join(lines).encode()
     last = None
     for ip in ips:
         try:
@@ -1095,13 +1120,13 @@ def _clip_open(url):
                 pass
     raise ClipFetchError("Could not connect to that link's host.", 502) from last
 
-def _clip_fetch_direct(raw_url):
+def _clip_fetch_direct(raw_url, headers=None):
     """Follow redirects with validation; return (resp, sock, final_url)."""
     url = normalize_clip_url(raw_url)
     if not url:
         raise ClipFetchError("Paste a video link first.", 400)
     for _ in range(6):
-        resp, sock = _clip_open(url)
+        resp, sock = _clip_open(url, headers)
         if resp.status in (301, 302, 303, 307, 308):
             loc = resp.getheader("Location")
             try:
@@ -1167,89 +1192,225 @@ def _clip_classify_error(text):
                 "('anyone with the link') and try again.")
     return None
 
+def _ytdlp_strategies(url):
+    """Extractor attempts, best first. TikTok/CDNs often block plain
+    datacenter requests, so impersonation and mobile UA are tried."""
+    host = (urlparse(url).hostname or "").lower()
+    strategies = []
+    try:
+        import curl_cffi  # noqa: F401  (yt-dlp --impersonate backend)
+        strategies.append(["--impersonate", "chrome"])
+    except Exception:
+        pass
+    strategies.append(["--user-agent", CLIP_DESKTOP_UA, "--referer", url])
+    strategies.append(["--user-agent", CLIP_MOBILE_UA, "--referer", url])
+    if host.endswith("tiktok.com"):
+        strategies.append([
+            "--extractor-args",
+            "tiktok:api_hostname=api16-normal-c-useast1a.tiktokv.com",
+            "--user-agent", CLIP_MOBILE_UA, "--referer", url])
+    return strategies
+
+CLIP_FORMAT = "b[ext=mp4]/mp4/best[ext=mp4]/best"
+
 def _clip_ytdlp_resolve(url):
-    """Resolve a public video-page link to a direct media URL via yt-dlp."""
+    """Resolve a public video-page link via yt-dlp.
+    Returns dict(media, headers, title, ext, size, strategy) or None."""
     _clip_validate(url)  # SSRF: page host must be public before extractor runs
-    try:
-        r = run_ytdlp(["-j", "--skip-download", "-f",
-                       "mp4/best[ext=mp4]/best", url], 90)
-    except subprocess.TimeoutExpired:
-        raise ClipFetchError("That link took too long to resolve. Try again, or upload the file.", 504)
-    except FileNotFoundError:
+    last_reason = None
+    for strategy in _ytdlp_strategies(url):
+        try:
+            r = run_ytdlp(strategy + ["-j", "--skip-download", "-f",
+                                      CLIP_FORMAT, url], 90)
+        except subprocess.TimeoutExpired:
+            raise ClipFetchError("That link took too long to resolve. Try again, or upload the file.", 504)
+        except FileNotFoundError:
+            return None
+        if r.returncode:
+            last_reason = _clip_classify_error(r.stderr) or last_reason
+            continue
+        try:
+            d = json.loads(r.stdout.splitlines()[0])
+        except (ValueError, IndexError):
+            continue
+        size = d.get("filesize") or d.get("filesize_approx")
+        if size and size > CLIP_FETCH_MAX:
+            raise ClipFetchError("That video is over the 500MB limit.", 413)
+        media, headers = d.get("url"), d.get("http_headers") or {}
+        if not media:
+            for req in d.get("requested_downloads") or []:
+                if req.get("url"):
+                    media = req["url"]
+                    headers = req.get("http_headers") or headers
+                    break
+        if not media:
+            for fmt in reversed(d.get("formats") or []):
+                if fmt.get("url") and (fmt.get("vcodec") not in (None, "none")):
+                    media = fmt["url"]
+                    headers = fmt.get("http_headers") or headers
+                    break
+        if media:
+            return {"media": media, "headers": headers,
+                    "title": d.get("title"), "ext": d.get("ext") or "mp4",
+                    "size": size, "strategy": strategy}
+    if last_reason:
+        raise ClipFetchError(last_reason, 403)
+    return None
+
+def _clip_page_html(url, headers=None):
+    """Fetch a page (validated, redirects followed) as text, or None."""
+    for _ in range(5):
+        try:
+            resp, sock = _clip_open(url, headers or {
+                "User-Agent": CLIP_DESKTOP_UA, "Referer": url,
+                "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
+        except ClipFetchError:
+            return None, url
+        try:
+            if resp.status in (301, 302, 303, 307, 308):
+                loc = resp.getheader("Location")
+                if not loc:
+                    return None, url
+                url = urljoin(url, loc)
+                continue
+            if resp.status != 200:
+                return None, url
+            ctype = (resp.getheader("Content-Type") or "").lower()
+            if "text/html" not in ctype and "json" not in ctype:
+                return None, url
+            return resp.read(4 * 1024 * 1024).decode("utf-8", "ignore"), url
+        finally:
+            try:
+                resp.close(); sock.close()
+            except Exception:
+                pass
+    return None, url
+
+def _clip_tiktok_scrape(url):
+    """Fallback: playAddr/downloadAddr from TikTok page JSON."""
+    body, final = _clip_page_html(url)
+    if not body:
         return None
-    if r.returncode:
-        reason = _clip_classify_error(r.stderr)
-        if reason:
-            raise ClipFetchError(reason, 403)
-        return None
-    try:
-        d = json.loads(r.stdout.splitlines()[0])
-    except (ValueError, IndexError):
-        return None
-    size = d.get("filesize") or d.get("filesize_approx")
-    if size and size > CLIP_FETCH_MAX:
-        raise ClipFetchError("That video is over the 500MB limit.", 413)
-    media = d.get("url")
-    if not media:
-        for req in d.get("requested_downloads") or []:
-            if req.get("url"):
-                media = req["url"]
-                break
-    if not media:
-        for fmt in reversed(d.get("formats") or []):
-            if fmt.get("url") and (fmt.get("vcodec") not in (None, "none")):
-                media = fmt["url"]
-                break
-    return media
+    # JSON-escaped URLs inside __UNIVERSAL_DATA__ / SIGI_STATE blobs
+    text = body.replace("\\u0026", "&").replace("\\/", "/")
+    text = html.unescape(text)
+    for key in ("playAddr", "downloadAddr", "play_addr", "download_addr"):
+        for m in re.finditer(r'"' + key + r'"\s*:\s*"([^"]+)"', text):
+            cand = m.group(1).replace("\\u0026", "&")
+            if cand.startswith("http"):
+                return {"media": cand,
+                        "headers": {"User-Agent": CLIP_DESKTOP_UA,
+                                    "Referer": final},
+                        "title": None, "ext": "mp4", "size": None,
+                        "strategy": None}
+    return None
 
 def _clip_og_resolve(url):
     """Fallback: scrape og:video / twitter:player:stream from the page."""
-    try:
-        resp, sock = _clip_open(url)
-    except ClipFetchError:
+    body, final = _clip_page_html(url)
+    if not body:
         return None
-    try:
-        if resp.status in (301, 302, 303, 307, 308):
-            loc = resp.getheader("Location")
-            return _clip_og_resolve(urljoin(url, loc)) if loc else None
-        if resp.status != 200:
-            return None
-        ctype = (resp.getheader("Content-Type") or "").lower()
-        if "text/html" not in ctype:
-            return None
-        body = resp.read(2 * 1024 * 1024).decode("utf-8", "ignore")
-    finally:
-        try:
-            resp.close(); sock.close()
-        except Exception:
-            pass
     for pat in (r'property=["\']og:video(?::secure_url|:url)?["\'][^>]*content=["\']([^"\']+)',
                 r'content=["\']([^"\']+)["\'][^>]*property=["\']og:video',
                 r'name=["\']twitter:player:stream["\'][^>]*content=["\']([^"\']+)'):
         m = re.search(pat, body, re.I)
         if m:
-            return urljoin(url, html.unescape(m.group(1)))
+            return {"media": urljoin(final, html.unescape(m.group(1))),
+                    "headers": {"User-Agent": CLIP_DESKTOP_UA,
+                                "Referer": final},
+                    "title": None, "ext": "mp4", "size": None,
+                    "strategy": None}
     return None
 
-def clip_resolve_page(url):
-    media = _clip_ytdlp_resolve(url)
-    if not media:
-        media = _clip_og_resolve(url)
-    if not media:
-        raise ClipFetchError(
-            "Couldn't find a playable video at that link. It may be private, "
-            "login-only or DRM-protected.", 415)
-    return media
+class ClipStream:
+    """Uniform readable stream: direct HTTP response or yt-dlp stdout."""
+    def __init__(self, filename, ctype, length, read_fn, close_fn):
+        self.filename, self.ctype, self.length = filename, ctype, length
+        self._read, self._close = read_fn, close_fn
+        self._buf = b""
+    def read(self, n=-1):
+        if self._buf:
+            out, self._buf = self._buf[:n], self._buf[n:]
+            if len(out) < n:
+                out += self._read(n - len(out))
+            return out
+        return self._read(n)
+    def close(self):
+        try:
+            self._close()
+        except Exception:
+            pass
 
+def _direct_stream(raw_url, headers=None):
+    resp, sock, final_url = _clip_fetch_direct(raw_url, headers)
+    name = _clip_filename(resp, final_url)
+    ctype = (resp.getheader("Content-Type") or "video/mp4").split(";")[0].strip()
+    if not ctype.startswith("video/"):
+        ctype = "video/webm" if name.lower().endswith(".webm") else "video/mp4"
+    length = resp.getheader("Content-Length")
+    def close():
+        try:
+            resp.close(); sock.close()
+        except Exception:
+            pass
+    return ClipStream(name, ctype,
+                      int(length) if length and length.isdigit() else None,
+                      resp.read, close)
+
+def _ytdlp_stream(url, info):
+    """Let yt-dlp itself fetch the media and pipe it to us. TikTok CDN
+    signed URLs 403 our raw socket fetch (TLS/session binding) even with
+    browser headers, while yt-dlp's own download succeeds."""
+    cmd = [YTDLP, "--no-playlist", "--no-warnings",
+           "--max-filesize", "500M", "--retries", "3",
+           "--fragment-retries", "3", "--socket-timeout", "30",
+           "--no-part", "-f", CLIP_FORMAT, "-o", "-"]
+    cmd += (info.get("strategy") or [])
+    cmd.append(url)
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE)
+    except FileNotFoundError:
+        return None
+    first = proc.stdout.read(65536)
+    if not first:
+        err = proc.stderr.read().decode("utf-8", "ignore") if proc.stderr else ""
+        proc.wait(timeout=10)
+        reason = _clip_classify_error(err)
+        if reason:
+            raise ClipFetchError(reason, 403)
+        return None
+    title = re.sub(r"[^A-Za-z0-9._ -]", "_",
+                   (info.get("title") or "video")).strip()[:100].rstrip(". ") or "video"
+    ext = info.get("ext") if info.get("ext") in ("mp4", "webm", "mov") else "mp4"
+    stream = ClipStream(f"{title}.{ext}",
+                        "video/webm" if ext == "webm" else "video/mp4",
+                        info.get("size"), proc.stdout.read,
+                        lambda: (proc.kill(), proc.wait()))
+    stream._buf = first
+    return stream
 
 def clip_fetch_open(raw_url):
     url = normalize_clip_url(raw_url)
     if not url:
         raise ClipFetchError("Paste a video link first.", 400)
     if _clip_is_direct(url):
-        return _clip_fetch_direct(url)
-    media = clip_resolve_page(url)
-    return _clip_fetch_direct(media)
+        return _direct_stream(url)
+    info = _clip_ytdlp_resolve(url)
+    if info:
+        stream = _ytdlp_stream(url, info)
+        if stream:
+            return stream
+        # yt-dlp pipe failed: try its resolved CDN URL with its headers
+        return _direct_stream(info["media"], info.get("headers"))
+    host = (urlparse(url).hostname or "").lower()
+    info = _clip_tiktok_scrape(url) if host.endswith("tiktok.com") else None
+    info = info or _clip_og_resolve(url)
+    if info:
+        return _direct_stream(info["media"], info.get("headers"))
+    raise ClipFetchError(
+        "Couldn't find a playable video at that link. It may be private, "
+        "login-only or DRM-protected.", 415)
 
 def _clip_filename(resp, final_url):
     disp = resp.getheader("Content-Disposition") or ""
@@ -1298,7 +1459,7 @@ class H(BaseHTTPRequestHandler):
     def stream_video(self, attachment=False):
         url = parse_qs(urlparse(self.path).query).get("url", [""])[0]
         try:
-            resp, sock, final_url = clip_fetch_open(url)
+            stream = clip_fetch_open(url)
         except ClipFetchError as e:
             b = json.dumps({"error": str(e)}).encode()
             self.send_response(e.code)
@@ -1308,27 +1469,22 @@ class H(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b)
             return
-        name = _clip_filename(resp, final_url)
-        ctype = (resp.getheader("Content-Type") or "video/mp4").split(";")[0].strip()
-        if not ctype.startswith("video/"):
-            ctype = "video/webm" if name.lower().endswith(".webm") else "video/mp4"
-        length = resp.getheader("Content-Length")
         self.send_response(200)
         self._clip_cors()
-        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Type", stream.ctype)
         self.send_header("Content-Disposition",
                          ("attachment" if attachment else "inline")
-                         + "; filename*=UTF-8''" + quote(name))
-        self.send_header("X-Clip-Filename", quote(name))
+                         + "; filename*=UTF-8''" + quote(stream.filename))
+        self.send_header("X-Clip-Filename", quote(stream.filename))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        if length and length.isdigit():
-            self.send_header("Content-Length", length)
+        if stream.length:
+            self.send_header("Content-Length", str(stream.length))
         self.end_headers()
         sent = 0
         try:
             while True:
-                chunk = resp.read(256 * 1024)
+                chunk = stream.read(256 * 1024)
                 if not chunk:
                     break
                 sent += len(chunk)
@@ -1338,10 +1494,7 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
         finally:
-            try:
-                resp.close(); sock.close()
-            except Exception:
-                pass
+            stream.close()
 
     def do_HEAD(self):
         # Uptime/health checkers use HEAD; BaseHTTPRequestHandler would

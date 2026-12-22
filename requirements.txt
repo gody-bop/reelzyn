@@ -1,2 +1,2 @@
-yt-dlp
+yt-dlp[default,curl-cffi]>=2025.01.01
 pypdf>=4.0
