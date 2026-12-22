@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Reelzyn URL video downloader: TikTok/Instagram/Facebook/Pinterest only.
-No YouTube, no login/cookies, no DRM/private bypass. Own/permitted content only.
+"""Reelzyn URL video downloader: any public video link.
+Direct files, Drive/Dropbox, TikTok/Instagram/Facebook/Pinterest and other
+public video pages. No login/cookies, no DRM/private bypass.
+Own/permitted content only.
 Run: .venv/bin/python app.py  -> http://localhost:8765
 
 Environment:
@@ -10,9 +12,10 @@ Environment:
   ANALYTICS_ID         Google Analytics measurement ID (G-XXXXXXX); the
                        gtag snippet is only injected when this is set.
 """
-import binascii, html, io, json, os, re, struct, subprocess, tempfile, mimetypes, zlib
+import binascii, html, io, ipaddress, json, os, re, socket, ssl, struct, subprocess, tempfile, mimetypes, time, zlib
+from http.client import HTTPResponse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urljoin, quote, unquote
 
 ALLOWED = ("tiktok.com", "instagram.com", "facebook.com", "fb.watch", "pinterest.com", "pin.it")
 YTDLP = os.path.join(os.path.dirname(__file__), ".venv/bin/yt-dlp")
@@ -207,11 +210,38 @@ def head(title, description, path, schema=None):
     )
 
 
+DISCLAIMER_SHORT = (
+    "<p style='margin:12px 2px 0;font-size:13px;line-height:1.55'>"
+    "💚 Please use Reelzyn for videos you own or have permission / campaign "
+    "rights to download. Anyone who downloads copyrighted content without "
+    "rights does so on their own responsibility — Chigodz and Reelzyn are "
+    "not liable for misuse. Respect creators and platform terms. "
+    "Rights holders: see our <a href=/dmca>DMCA page</a>.</p>"
+)
+
+DISCLAIMER_FULL = (
+    "Reelzyn is a tool for downloading videos you own or have permission "
+    "or campaign rights to use — for example your own posts, footage a "
+    "brand gave you to clip, or content licensed for reuse. "
+    "By using Reelzyn you confirm you have the right to download the "
+    "content you submit. Anyone who downloads copyrighted content without "
+    "the necessary rights does so solely on their own responsibility, and "
+    "Chigodz and Reelzyn are not liable for misuse of the tool or for any "
+    "claims arising from content a user chooses to download, save, repost "
+    "or distribute. Please respect creators, copyright law and each "
+    "platform's terms of service. Private, login-only, paywalled or "
+    "DRM-protected content cannot be downloaded. Rights holders can "
+    "request blocking or removal via our DMCA page. Service provided as-is."
+)
+
+
 def tool_html(placeholder):
     return (
         "<div class=card><input id=u placeholder='"
         + html.escape(placeholder, quote=True)
-        + "'><button onclick=info()>Get video</button><div id=out></div></div>"
+        + "'><button onclick=info()>Get video</button><div id=out></div>"
+        + DISCLAIMER_SHORT
+        + "</div>"
     )
 
 
@@ -251,9 +281,11 @@ FOOTER = (
     "<a href=/merge-pdf>Merge PDF</a> · <a href=/pdf-to-text>PDF to text</a></p>"
     "<p><a href=/about>About</a> · <a href=/privacy>Privacy</a> · "
     "<a href=/terms>Terms</a> · <a href=/dmca>DMCA</a></p>"
-    "<small>Only download content you own or have permission for. "
-    "No YouTube, private, login-only or DRM content. "
-    "Respect creators &amp; platform terms.</small>"
+    "<small>💚 Only download videos you own or have permission / campaign "
+    "rights to use. Anyone who downloads copyrighted content without rights "
+    "does so on their own responsibility — Chigodz and Reelzyn are not "
+    "liable for misuse. Respect creators and platform terms. "
+    "Rights holders: <a href=/dmca>DMCA</a>.</small>"
     "<p><small>Hero animation adapted from ThreeUI Community "
     "(MIT, © 2026 Meng To).</small></p></footer>"
     + PWA_HTML
@@ -269,26 +301,28 @@ def home_html():
         "url": SITE_URL + "/",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Any",
-        "description": "Paste a public TikTok, Instagram, Facebook or Pinterest "
-                       "video URL and download MP4 of content you own or may use.",
+        "description": "Paste any public video link — TikTok, Instagram, Facebook, "
+                       "Pinterest, Drive, Dropbox or direct MP4 — and download "
+                       "content you own or may use.",
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
     }
     return (
         head(
-            "Reelzyn — TikTok, Instagram, Facebook & Pinterest Video Downloader",
-            "Reelzyn: paste a public TikTok, Instagram, Facebook or Pinterest "
-            "video URL and download MP4. Own or permitted content only.",
+            "Reelzyn — Download Any Public Video Link as MP4",
+            "Reelzyn: paste any public video link — TikTok, Drive, Dropbox, "
+            "direct MP4 and more — and download it. Own or permitted content only.",
             "/",
             schema,
         )
         + "<body><main>" + BRAND_HTML + "<section class=hero>"
         "<h1>Save your videos.<br><span>Keep them forever.</span></h1>"
-        "<p>Download your own / permitted videos from TikTok, Instagram, "
-        "Facebook &amp; Pinterest — paste the link, get the MP4.</p>"
+        "<p>Download your own / permitted videos from anywhere — paste any "
+        "public video link, get the MP4.</p>"
         "<div class=badges><span>🎵 TikTok</span><span>📸 Instagram</span>"
         "<span>👍 Facebook</span><span>📌 Pinterest</span>"
+        "<span>📁 Drive</span><span>🗂️ Dropbox</span><span>🎬 Direct MP4</span>"
         "<span>✨ Free · No signup · No app</span></div></section>"
-        + tool_html("https://www.tiktok.com/@you/video/...")
+        + tool_html("Paste any public video link…")
         + "<div class=card><b>How it works</b><ol>"
         "<li>Copy the link to your own public video.</li>"
         "<li>Paste it above and tap <b>Get video</b>.</li>"
@@ -366,8 +400,7 @@ def platform_faqs(name, specific):
          "There is no account and nothing to install."),
         ("Which videos can I download?",
          "Only public videos you own or have permission to download. Private, "
-         "login-only, paywalled or DRM-protected content is not supported, "
-         "and YouTube links are rejected."),
+         "login-only, paywalled or DRM-protected content cannot be downloaded."),
         ("Does it work on my phone?",
          "Yes. Reelzyn runs in your phone or desktop browser on Android, "
          "iPhone and computer. The MP4 saves to your downloads/gallery."),
@@ -463,14 +496,10 @@ PAGES = {
                  "produce your download and are not stored. "
                  "Hosting/analytics/ad partners may use cookies and logs. "
                  "Do not submit private links."),
-    "/terms": ("Terms of Use",
-               "Use Reelzyn only for videos you own or have permission to "
-               "download. No YouTube, private, login-only, DRM or paywalled "
-               "content. You are responsible for respecting copyright and "
-               "platform terms. Service provided as-is."),
+    "/terms": ("Terms of Use", DISCLAIMER_FULL),
     "/about": ("About Reelzyn",
-               "Reelzyn is a simple URL-to-MP4 tool for public TikTok, "
-               "Instagram, Facebook and Pinterest videos you own or may use. "
+               "Reelzyn is a simple URL-to-MP4 tool for any public video link — "
+               "TikTok, Drive, Dropbox, direct MP4 and more — that you own or may use. "
                "It exists so creators can back up and repost their own work "
                "without installing an app or handing over a login."),
 }
@@ -486,14 +515,13 @@ def page_html(path, title, body):
 
 
 def valid(url):
-    p = urlparse(url.strip())
-    if p.scheme not in ("http", "https"):
-        return "Paste a full https URL"
-    h = (p.hostname or "").lower().rstrip(".")
-    if h == "youtu.be" or h == "youtube.com" or h.endswith(".youtube.com"):
-        return "YouTube not supported"
-    if not any(h == a or h.endswith("." + a) for a in ALLOWED):
-        return "Only TikTok, Instagram, Facebook, Pinterest URLs"
+    """Any public http/https video link; private hosts rejected (SSRF)."""
+    if not isinstance(url, str) or not url.strip():
+        return "Paste any public video link first."
+    try:
+        _clip_validate(normalize_clip_url(url.strip()))
+    except ClipFetchError as e:
+        return str(e)
     return None
 
 
@@ -969,6 +997,272 @@ def pdf_to_text(filename, data):
             parts.append("")
     return "\n\n".join(parts).strip(), len(reader.pages)
 
+# --- Cutvyn Clipper campaign-link fetch (server-side fallback) ---
+# Fetches a direct video / Google Drive / Dropbox campaign link for
+# cutvyn.chigodz.com when the browser is blocked by CORS. SSRF-hardened:
+# http/https only, no credentials, standard ports only, every resolved IP
+# must be public, and we connect to the validated IP directly (pinned, so
+# DNS cannot rebind to a private address between check and connect).
+# Redirects are followed manually with the same checks on every hop.
+# No cookies or auth headers are ever forwarded.
+CLIP_FETCH_MAX = 500 * 1024 * 1024
+CLIP_FETCH_ORIGINS = ("https://cutvyn.chigodz.com", "https://cutroom.chigodz.com")
+CLIP_VIDEO_TYPES = ("video/", "application/octet-stream", "binary/octet-stream",
+                    "application/x-mp4", "application/mp4")
+
+class ClipFetchError(Exception):
+    def __init__(self, message, code=502):
+        super().__init__(message)
+        self.code = code
+
+def normalize_clip_url(raw):
+    """Drive/Dropbox share links -> direct-download URLs; else unchanged."""
+    u = urlparse((raw or "").strip())
+    host = (u.hostname or "").lower()
+    if host in ("drive.google.com", "docs.google.com"):
+        m = re.search(r"/(?:file/)?d/([^/]+)", u.path)
+        fid = (m.group(1) if m else None) or parse_qs(u.query).get("id", [None])[0]
+        if fid:
+            return ("https://drive.usercontent.google.com/download?id="
+                    + quote(fid, safe="") + "&export=download&confirm=t")
+    if host in ("www.dropbox.com", "dropbox.com"):
+        q = [(k, v) for k, v in parse_qs(u.query).items() if k not in ("dl", "st")]
+        qs = "&".join(k + "=" + quote(v[0], safe="") for k, v in q)
+        return "https://dl.dropboxusercontent.com" + u.path + ("?" + qs if qs else "")
+    return (raw or "").strip()
+
+def _clip_validate(url):
+    u = urlparse(url)
+    if u.scheme not in ("http", "https"):
+        raise ClipFetchError("Only http/https video links are supported.", 400)
+    if u.username or u.password:
+        raise ClipFetchError("Links with embedded logins are not supported.", 400)
+    host = (u.hostname or "").lower()
+    if not host or host == "localhost" or host.endswith(".local"):
+        raise ClipFetchError("That link host is not allowed.", 400)
+    port = u.port or (443 if u.scheme == "https" else 80)
+    if port not in (80, 443):
+        raise ClipFetchError("Only standard web ports are supported.", 400)
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except (socket.gaierror, UnicodeError):
+        raise ClipFetchError("Could not resolve that link's host.", 502)
+    ips = []
+    for info in infos:
+        ip = info[4][0]
+        try:
+            addr = ipaddress.ip_address(ip)
+        except ValueError:
+            raise ClipFetchError("That link host is not allowed.", 400)
+        if not addr.is_global:
+            raise ClipFetchError("That link points to a private address.", 400)
+        if ip not in ips:
+            ips.append(ip)
+    if not ips:
+        raise ClipFetchError("Could not resolve that link's host.", 502)
+    return u, host, port, ips
+
+def _clip_open(url):
+    """Open one validated hop. Returns (HTTPResponse, socket)."""
+    u, host, port, ips = _clip_validate(url)
+    target = u.path or "/"
+    if u.query:
+        target += "?" + u.query
+    host_hdr = f"[{host}]" if ":" in host else host
+    req = (f"GET {target} HTTP/1.1\r\nHost: {host_hdr}\r\n"
+           "User-Agent: Mozilla/5.0 (compatible; ChigodzClipper/1.0)\r\n"
+           "Accept: video/*,application/octet-stream;q=0.9,*/*;q=0.5\r\n"
+           "Accept-Encoding: identity\r\nConnection: close\r\n\r\n").encode()
+    last = None
+    for ip in ips:
+        try:
+            family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+            sock = socket.socket(family, socket.SOCK_STREAM)
+            sock.settimeout(30)
+            sock.connect((ip, port))
+            if u.scheme == "https":
+                ctx = ssl.create_default_context()
+                sock = ctx.wrap_socket(sock, server_hostname=host)
+            sock.sendall(req)
+            resp = HTTPResponse(sock)
+            resp.begin()
+            return resp, sock
+        except (OSError, ssl.SSLError) as e:
+            last = e
+            try:
+                sock.close()
+            except Exception:
+                pass
+    raise ClipFetchError("Could not connect to that link's host.", 502) from last
+
+def _clip_fetch_direct(raw_url):
+    """Follow redirects with validation; return (resp, sock, final_url)."""
+    url = normalize_clip_url(raw_url)
+    if not url:
+        raise ClipFetchError("Paste a video link first.", 400)
+    for _ in range(6):
+        resp, sock = _clip_open(url)
+        if resp.status in (301, 302, 303, 307, 308):
+            loc = resp.getheader("Location")
+            try:
+                resp.close(); sock.close()
+            except Exception:
+                pass
+            if not loc:
+                raise ClipFetchError("That link redirected without a destination.")
+            url = normalize_clip_url(urljoin(url, loc))
+            continue
+        if resp.status != 200:
+            try:
+                resp.close(); sock.close()
+            except Exception:
+                pass
+            if resp.status in (401, 403):
+                raise ClipFetchError(
+                    "That link needs sign-in or permission. Make it public "
+                    "('anyone with the link') or upload the file.", 403)
+            if resp.status == 404:
+                raise ClipFetchError("That link was not found (404).", 404)
+            raise ClipFetchError(f"That link answered HTTP {resp.status}.")
+        ctype = (resp.getheader("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype and not ctype.startswith(CLIP_VIDEO_TYPES):
+            try:
+                resp.close(); sock.close()
+            except Exception:
+                pass
+            raise ClipFetchError(
+                "Couldn't find a playable video at that link. It may be private, "
+                "login-only or DRM-protected.", 415)
+        length = resp.getheader("Content-Length")
+        if length:
+            try:
+                if int(length) > CLIP_FETCH_MAX:
+                    resp.close(); sock.close()
+                    raise ClipFetchError("That video is over the 500MB limit.", 413)
+            except ValueError:
+                pass
+        return resp, sock, url
+    raise ClipFetchError("That link redirected too many times.")
+
+
+CLIP_PAGE_HOSTS = ALLOWED + ("youtube.com", "youtu.be", "vimeo.com",
+                             "dailymotion.com", "twitch.tv", "x.com",
+                             "twitter.com", "reddit.com", "streamable.com")
+
+def _clip_is_direct(url):
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    if host in ("drive.google.com", "docs.google.com", "drive.usercontent.google.com",
+                "www.dropbox.com", "dropbox.com", "dl.dropboxusercontent.com"):
+        return True
+    return bool(re.search(r"\.(mp4|webm|mov|m4v)$", u.path, re.I))
+
+def _clip_classify_error(text):
+    t = (text or "").lower()
+    if "drm" in t:
+        return "That video is DRM-protected, so it can't be downloaded from a link."
+    if any(k in t for k in ("private", "login", "log in", "sign in", "age",
+                            "not available in your country", "geo")):
+        return ("That video looks private or needs sign-in. Make it public "
+                "('anyone with the link') and try again.")
+    return None
+
+def _clip_ytdlp_resolve(url):
+    """Resolve a public video-page link to a direct media URL via yt-dlp."""
+    _clip_validate(url)  # SSRF: page host must be public before extractor runs
+    try:
+        r = run_ytdlp(["-j", "--skip-download", "-f",
+                       "mp4/best[ext=mp4]/best", url], 90)
+    except subprocess.TimeoutExpired:
+        raise ClipFetchError("That link took too long to resolve. Try again, or upload the file.", 504)
+    except FileNotFoundError:
+        return None
+    if r.returncode:
+        reason = _clip_classify_error(r.stderr)
+        if reason:
+            raise ClipFetchError(reason, 403)
+        return None
+    try:
+        d = json.loads(r.stdout.splitlines()[0])
+    except (ValueError, IndexError):
+        return None
+    size = d.get("filesize") or d.get("filesize_approx")
+    if size and size > CLIP_FETCH_MAX:
+        raise ClipFetchError("That video is over the 500MB limit.", 413)
+    media = d.get("url")
+    if not media:
+        for req in d.get("requested_downloads") or []:
+            if req.get("url"):
+                media = req["url"]
+                break
+    if not media:
+        for fmt in reversed(d.get("formats") or []):
+            if fmt.get("url") and (fmt.get("vcodec") not in (None, "none")):
+                media = fmt["url"]
+                break
+    return media
+
+def _clip_og_resolve(url):
+    """Fallback: scrape og:video / twitter:player:stream from the page."""
+    try:
+        resp, sock = _clip_open(url)
+    except ClipFetchError:
+        return None
+    try:
+        if resp.status in (301, 302, 303, 307, 308):
+            loc = resp.getheader("Location")
+            return _clip_og_resolve(urljoin(url, loc)) if loc else None
+        if resp.status != 200:
+            return None
+        ctype = (resp.getheader("Content-Type") or "").lower()
+        if "text/html" not in ctype:
+            return None
+        body = resp.read(2 * 1024 * 1024).decode("utf-8", "ignore")
+    finally:
+        try:
+            resp.close(); sock.close()
+        except Exception:
+            pass
+    for pat in (r'property=["\']og:video(?::secure_url|:url)?["\'][^>]*content=["\']([^"\']+)',
+                r'content=["\']([^"\']+)["\'][^>]*property=["\']og:video',
+                r'name=["\']twitter:player:stream["\'][^>]*content=["\']([^"\']+)'):
+        m = re.search(pat, body, re.I)
+        if m:
+            return urljoin(url, html.unescape(m.group(1)))
+    return None
+
+def clip_resolve_page(url):
+    media = _clip_ytdlp_resolve(url)
+    if not media:
+        media = _clip_og_resolve(url)
+    if not media:
+        raise ClipFetchError(
+            "Couldn't find a playable video at that link. It may be private, "
+            "login-only or DRM-protected.", 415)
+    return media
+
+
+def clip_fetch_open(raw_url):
+    url = normalize_clip_url(raw_url)
+    if not url:
+        raise ClipFetchError("Paste a video link first.", 400)
+    if _clip_is_direct(url):
+        return _clip_fetch_direct(url)
+    media = clip_resolve_page(url)
+    return _clip_fetch_direct(media)
+
+def _clip_filename(resp, final_url):
+    disp = resp.getheader("Content-Disposition") or ""
+    m = re.search(r"filename\*=UTF-8''([^;]+)", disp) or \
+        re.search(r'filename="?([^";]+)"?', disp)
+    name = unquote(m.group(1)) if m else unquote(urlparse(final_url).path.rsplit("/", 1)[-1])
+    name = re.sub(r"[^A-Za-z0-9._ -]", "_", name).strip()[:120]
+    if not re.search(r"\.(mp4|webm|mov|m4v)$", name, re.I):
+        ctype = (resp.getheader("Content-Type") or "").lower()
+        ext = ".webm" if "webm" in ctype else ".mov" if "quicktime" in ctype else ".mp4"
+        name = (name or "campaign-video") + ext
+    return name or "campaign-video.mp4"
+
 class H(BaseHTTPRequestHandler):
     _head_only = False
 
@@ -991,6 +1285,63 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         if not self._head_only:
             self.wfile.write(b)
+
+    def _clip_cors(self):
+        origin = self.headers.get("Origin", "")
+        if origin in CLIP_FETCH_ORIGINS or re.match(
+                r"http://(localhost|127\.0\.0\.1)(:\d+)?$", origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Expose-Headers",
+                             "Content-Length, Content-Disposition, X-Clip-Filename")
+
+    def stream_video(self, attachment=False):
+        url = parse_qs(urlparse(self.path).query).get("url", [""])[0]
+        try:
+            resp, sock, final_url = clip_fetch_open(url)
+        except ClipFetchError as e:
+            b = json.dumps({"error": str(e)}).encode()
+            self.send_response(e.code)
+            self._clip_cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        name = _clip_filename(resp, final_url)
+        ctype = (resp.getheader("Content-Type") or "video/mp4").split(";")[0].strip()
+        if not ctype.startswith("video/"):
+            ctype = "video/webm" if name.lower().endswith(".webm") else "video/mp4"
+        length = resp.getheader("Content-Length")
+        self.send_response(200)
+        self._clip_cors()
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Disposition",
+                         ("attachment" if attachment else "inline")
+                         + "; filename*=UTF-8''" + quote(name))
+        self.send_header("X-Clip-Filename", quote(name))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if length and length.isdigit():
+            self.send_header("Content-Length", length)
+        self.end_headers()
+        sent = 0
+        try:
+            while True:
+                chunk = resp.read(256 * 1024)
+                if not chunk:
+                    break
+                sent += len(chunk)
+                if sent > CLIP_FETCH_MAX:
+                    break
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            try:
+                resp.close(); sock.close()
+            except Exception:
+                pass
 
     def do_HEAD(self):
         # Uptime/health checkers use HEAD; BaseHTTPRequestHandler would
@@ -1053,34 +1404,12 @@ class H(BaseHTTPRequestHandler):
             return self.send_body(
                 page_html(path, t, html.escape(body)).encode(), "text/html"
             )
+        if path == "/api/clip-fetch":
+            return self.stream_video()
         if path == "/api/download":
-            url = parse_qs(urlparse(self.path).query).get("url", [""])[0]
-            err = valid(url)
-            if err:
-                return self.send_json({"error": err}, 400)
-            with tempfile.TemporaryDirectory() as td:
-                try:
-                    r = run_ytdlp(["-f", "mp4/best", "-o", os.path.join(td, "video.%(ext)s"), url], 300)
-                except subprocess.TimeoutExpired:
-                    return self.send_json({"error": "Download timed out, try again"}, 504)
-                except FileNotFoundError:
-                    return self.send_json({"error": "Downloader unavailable on server"}, 503)
-                # Ignore partial/resume files; prefer the finished video.
-                files = [os.path.join(td, f) for f in os.listdir(td)
-                         if not f.endswith((".part", ".ytdl"))]
-                files.sort(key=lambda f: os.path.getsize(f), reverse=True)
-                if r.returncode or not files:
-                    return self.send_json(
-                        {"error": "Download failed. Public/permitted video only; login/private blocked."}, 502)
-                f = files[0]
-                data = open(f, "rb").read()
-                self.send_response(200)
-                self.send_header("Content-Type", mimetypes.guess_type(f)[0] or "video/mp4")
-                self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(f)}"')
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-            return
+            # Any public video link, streamed via the safe clip-fetch path
+            # (direct/Drive/Dropbox + yt-dlp/og:video page resolution).
+            return self.stream_video(attachment=True)
         if path in ("/", "/index.html"):
             return self.send_body(home_html().encode(), "text/html")
         return self.send_body(
@@ -1187,22 +1516,43 @@ class H(BaseHTTPRequestHandler):
         err = valid(url)
         if err:
             return self.send_json({"error": err}, 400)
+        url = url.strip()
+        if _clip_is_direct(normalize_clip_url(url)):
+            name = unquote(urlparse(normalize_clip_url(url)).path.rsplit("/", 1)[-1])
+            return self.send_json({"title": name if name not in ("", "download", "uc") else "Your video",
+                                   "duration": None, "thumbnail": None,
+                                   "extractor": "direct"})
         try:
             r = run_ytdlp(["-j", "--skip-download", url], 90)
         except subprocess.TimeoutExpired:
-            return self.send_json({"error": "Timed out"}, 504)
+            return self.send_json({"error": "That link took too long. Try again."}, 504)
         except FileNotFoundError:
-            return self.send_json({"error": "Downloader unavailable on server"}, 503)
-        if r.returncode:
-            return self.send_json(
-                {"error": "Could not fetch. Public/permitted video only; login/private blocked."}, 502)
+            r = None
+        if r is not None and not r.returncode:
+            try:
+                d = json.loads(r.stdout.splitlines()[0])
+                return self.send_json({"title": d.get("title") or "Your video",
+                                       "duration": d.get("duration"),
+                                       "thumbnail": d.get("thumbnail"),
+                                       "extractor": d.get("extractor")})
+            except (ValueError, IndexError):
+                pass
+        if r is not None:
+            reason = _clip_classify_error(r.stderr)
+            if reason:
+                return self.send_json({"error": reason}, 403)
+        # og:video fallback: page carries a playable stream
         try:
-            d = json.loads(r.stdout.splitlines()[0])
-        except (ValueError, IndexError):
-            return self.send_json(
-                {"error": "Could not fetch. Public/permitted video only; login/private blocked."}, 502)
-        self.send_json({"title": d.get("title"), "duration": d.get("duration"),
-                        "thumbnail": d.get("thumbnail"), "extractor": d.get("extractor")})
+            if _clip_og_resolve(url):
+                host = (urlparse(url).hostname or "video").removeprefix("www.")
+                return self.send_json({"title": f"Video from {host}",
+                                       "duration": None, "thumbnail": None,
+                                       "extractor": "og:video"})
+        except Exception:
+            pass
+        return self.send_json(
+            {"error": "Couldn't find a playable video at that link. It may be "
+                      "private, login-only or DRM-protected."}, 415)
 
 
 if __name__ == "__main__":
