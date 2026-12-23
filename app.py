@@ -239,6 +239,15 @@ DISCLAIMER_FULL = (
 )
 
 
+AD_NATIVE_HTML = (
+    "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
+    "<small style='display:block;margin-bottom:6px;letter-spacing:.14em;"
+    "text-transform:uppercase;opacity:.65'>Ad</small>"
+    '<script async fetchpriority="high" data-cfasync="false" src="https://bellnewyork.org/21/e48b52415ab03de6dab384923bd403df"></script>'
+    '<div id="container-e48b52415ab03de6dab384923bd403df"></div></div>'
+)
+
+
 def tool_html(placeholder):
     return (
         "<div class=card><input id=u placeholder='"
@@ -246,15 +255,11 @@ def tool_html(placeholder):
         + "'><button onclick=info()>Get video</button><div id=out></div>"
         + DISCLAIMER_SHORT
         + "</div>"
+        + AD_NATIVE_HTML
     )
 
 
 ADS_HTML = (
-    "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
-    "<small style='display:block;margin-bottom:6px;letter-spacing:.14em;"
-    "text-transform:uppercase;opacity:.65'>Ad</small>"
-    '<script async fetchpriority="high" data-cfasync="false" src="https://bellnewyork.org/21/e48b52415ab03de6dab384923bd403df"></script>'
-    '<div id="container-e48b52415ab03de6dab384923bd403df"></div></div>'
     "<div style='text-align:center;margin:20px auto;max-width:100%;overflow:hidden'>"
     "<small style='display:block;margin-bottom:6px;letter-spacing:.14em;"
     "text-transform:uppercase;opacity:.65'>Ad</small>"
