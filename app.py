@@ -111,7 +111,26 @@ async function info(){let v=u.value.trim();
  out.innerHTML=`<p><b>${esc(d.title)}</b> ${d.duration?'• '+esc(String(d.duration))+'s':''}</p>${d.thumbnail&&/^https:\\/\\//.test(d.thumbnail)?`<img src="${esc(d.thumbnail)}" alt="">`:''}
  <button onclick="dl()">Download MP4</button>`}
  catch(e){out.textContent='❌ Connection failed. Check your internet and try again.'}}
-async function dl(){if(window.chigodzAdGate&&!(await window.chigodzAdGate('download')))return;location='/api/download?url='+encodeURIComponent(checkedUrl||u.value.trim())}
+async function dl(){if(window.chigodzAdGate&&!(await window.chigodzAdGate('download')))return;
+ let url='/api/download?url='+encodeURIComponent(checkedUrl||u.value.trim());
+ let box=document.createElement('div');box.id='dl-progress';
+ box.innerHTML='<p role=status style="font-weight:800;margin:14px 0 8px">⬇ Downloading… keep this page open</p>'
+ +'<div aria-hidden=true style="height:8px;border-radius:99px;background:rgba(10,163,126,.18);overflow:hidden"><div style="height:100%;width:40%;border-radius:99px;background:#0aa37e;animation:dlslide 1.1s ease-in-out infinite alternate"></div></div>'
+ +'<style>@keyframes dlslide{from{transform:translateX(-60%)}to{transform:translateX(210%)}}</style>'
+ +'<div id=dl-ad style="visibility:hidden;height:0;text-align:center;margin:14px auto 4px;max-width:100%;overflow:hidden"><small style="display:block;margin-bottom:6px;letter-spacing:.14em;text-transform:uppercase;opacity:.65">Ad</small><div id=dl-ad-box style="display:grid;place-items:center;overflow:hidden"></div></div>'
+ +'<p><small>Not started? <a href="'+url+'">Tap here to download</a></small></p>';
+ out.appendChild(box);
+ /* Mini ad under download progress (same 320 unit as gate/strip).
+    Fire-and-forget: download starts now, ad never blocks it; slot
+    stays hidden unless a real creative fills it (no bare AD hole). */
+ try{let slot=box.querySelector('#dl-ad'),inner=box.querySelector('#dl-ad-box');
+ window.atOptions={key:'c9a6057fb2e10a7c8bf5948ca635f963',format:'iframe',height:50,width:320,params:{}};
+ let sc=document.createElement('script');sc.async=true;
+ sc.src='https://bellnewyork.org/22/c9a6057fb2e10a7c8bf5948ca635f963';inner.appendChild(sc);
+ let tries=0,iv=setInterval(function(){let f=inner.querySelector('iframe');
+  if(inner.querySelector('a[href],img')||(f&&f.clientWidth>0&&f.clientHeight>0)){slot.style.visibility='visible';slot.style.height='auto';clearInterval(iv)}
+  else if(++tries>40)clearInterval(iv)},300);}catch(e){}
+ let fr=document.createElement('iframe');fr.style.display='none';fr.src=url;document.body.appendChild(fr)}
 </script>"""
 
 # ThreeUI Community "DotMatrixBackground" shader, adapted to raw WebGL
